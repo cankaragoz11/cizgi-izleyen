@@ -1,5 +1,6 @@
 // robot.html'den GitHub Pages için tam bir index.html üretir.
-// Kullanım: node tools/build-index.js
+// Kullanım: node tools/build-index.js          (index.html yazar)
+//          node tools/build-index.js --check  (güncel mi, CI için)
 // robot.html claude.ai sayfası için yazıldı (doctype/head/body yok); burada onları ekliyoruz.
 const fs = require('fs');
 const path = require('path');
@@ -32,5 +33,15 @@ ${body.trim()}
 </body>
 </html>
 `;
-fs.writeFileSync(path.join(root, 'index.html'), out);
-console.log('index.html yazıldı (' + out.length + ' bayt)');
+const target = path.join(root, 'index.html');
+if (process.argv.includes('--check')) {
+  // CI: index.html robot.html'den üretilmiş haliyle aynı mı?
+  if (fs.readFileSync(target, 'utf8') !== out) {
+    console.error('index.html güncel değil. Çalıştır: node tools/build-index.js');
+    process.exit(1);
+  }
+  console.log('index.html güncel.');
+} else {
+  fs.writeFileSync(target, out);
+  console.log('index.html yazıldı (' + out.length + ' bayt)');
+}

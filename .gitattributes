@@ -1,0 +1,6 @@
+# Sayfa ve kod LF kalmalı (CRLF sayfadaki bağlantıları bozmuştu). Windows checkout da LF olur.
+*.html text eol=lf
+*.ino  text eol=lf
+*.js   text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
