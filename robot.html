@@ -59,9 +59,10 @@
   /* ---------- stage ---------- */
   .stage {
     display: grid; grid-template-columns: minmax(0, 1fr) 330px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: var(--viewer); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; overflow: clip;
   }
-  .view { position: relative; height: clamp(440px, 66vh, 680px); background: var(--viewer); min-width: 0; }
+  /* Panel uzunsa ayarları değiştirirken pist ekranda kalır */
+  .view { position: sticky; top: 0; height: clamp(440px, 66vh, 680px); background: var(--viewer); min-width: 0; }
   .gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
   .tabs {
     position: absolute; top: 12px; left: 12px; display: flex; padding: 3px; gap: 2px;
@@ -118,7 +119,7 @@
   .hud-state { font-family: var(--font-body); font-weight: 600; font-size: .84rem; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
 
-  .panel { border-left: 1px solid var(--line); padding: 20px; display: grid; align-content: start; gap: 18px; min-width: 0; }
+  .panel { background: var(--surface); border-left: 1px solid var(--line); padding: 20px; display: grid; align-content: start; gap: 18px; min-width: 0; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .part {
@@ -141,6 +142,20 @@
   .ctl small { color: var(--muted); font-size: .78rem; line-height: 1.35; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
   .check { display: flex; gap: 8px; align-items: center; font-size: .88rem; }
+  .pistkutu { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .pistkutu legend { font-weight: 600; font-size: .88rem; padding: 0; margin-bottom: 6px; }
+  .pistler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .pist { position: relative; display: grid; gap: 3px; justify-items: center; padding: 6px 4px 5px; background: var(--sunken); border: 1px solid transparent; border-radius: 8px; font-size: .78rem; cursor: pointer; }
+  .pist input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .pist svg { width: 100%; height: auto; max-width: 84px; }
+  .pist path { fill: none; stroke: currentColor; stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }
+  .pist:hover { border-color: var(--muted); }
+  .pist:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .pist:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #pist-cizim { display: grid; gap: 6px; margin-top: 8px; }
+  #pist-cizim[hidden] { display: none; }
+  .tahta { width: 100%; height: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; touch-action: none; cursor: crosshair; }
+  .tahta path { fill: none; stroke: var(--tape); stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
   .laps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .laps div { background: var(--sunken); border-radius: 8px; padding: 8px 10px; }
   .laps span { display: block; font-size: .72rem; color: var(--muted); }
@@ -324,12 +339,14 @@
   @media (prefers-reduced-motion: reduce) { .r.flash { animation: none; } }
   @media (max-width: 920px) {
     .stage { grid-template-columns: minmax(0, 1fr); }
+    .view { position: relative; }
     .panel { border-left: 0; border-top: 1px solid var(--line); }
     .explain, .drawing { grid-template-columns: minmax(0, 1fr); }
     .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 560px) {
     .view { height: 440px; }
+    .cams { top: 58px; right: auto; left: 12px; }
     .steps { grid-template-columns: minmax(0, 1fr); }
     .calc { grid-template-columns: minmax(0, 1fr); }
     .calc svg { max-width: 170px; justify-self: center; }
@@ -381,6 +398,14 @@
           <button class="btn primary" id="run">Başlat</button>
           <button class="btn" id="reset">Sıfırla</button>
         </div>
+        <fieldset class="pistkutu">
+          <legend>Pist</legend>
+          <div class="pistler" id="pistler"></div>
+          <div id="pist-cizim" hidden>
+            <svg class="tahta" id="pist-tahta" viewBox="-94 -56 188 112" role="img" aria-label="Pist çizim tahtası, parmakla ya da fareyle çizilir"><path id="pist-iz" d=""></path></svg>
+            <p class="note" id="pist-durum" role="status">Tahtaya tek çizgiyle bir pist çiz ve başladığın yerde bitir.</p>
+          </div>
+        </fieldset>
         <label class="check" for="slow"><input type="checkbox" id="slow"> Ağır çekim (4 kat yavaş)</label>
         <div class="ctl">
           <label for="k-taban">TABAN_HIZ <output id="o-taban">130</output></label>
@@ -1178,10 +1203,27 @@ function cizgiIzle(s, st, now) {
   return { sol: taban + duzeltme, sag: taban - duzeltme, kod: 'izle', hata };
 }
 
-// Kapalı Catmull-Rom eğrisi, ~1 cm aralıkla örneklenir. Noktalar [x, z].
-function buildTrack(ctrl) {
-  const n = ctrl.length, dense = [];
+// Köşeleri yuvarlatılmış düz çizgiler (keskin dönüşlü pist). r: köşe yarıçapı (cm).
+function koseliYol(ctrl, r) {
+  const n = ctrl.length, out = [];
   for (let i = 0; i < n; i++) {
+    const a = ctrl[(i - 1 + n) % n], p = ctrl[i], b = ctrl[(i + 1) % n];
+    const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const giris = [p[0] + (a[0] - p[0]) / la * r, p[1] + (a[1] - p[1]) / la * r];
+    const cikis = [p[0] + (b[0] - p[0]) / lb * r, p[1] + (b[1] - p[1]) / lb * r];
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8, u = 1 - t;
+      out.push([u * u * giris[0] + 2 * u * t * p[0] + t * t * cikis[0], u * u * giris[1] + 2 * u * t * p[1] + t * t * cikis[1]]);
+    }
+  }
+  return out;
+}
+
+// Kapalı pist, ~1 cm aralıkla örneklenir. Noktalar [x, z].
+// kose verilmezse noktalardan yumuşak bir Catmull-Rom eğrisi geçer; verilirse aralar düz, köşeler kose cm yarıçaplı olur.
+function buildTrack(ctrl, kose) {
+  const n = ctrl.length, dense = kose ? koseliYol(ctrl, kose) : [];
+  for (let i = 0; i < n && !kose; i++) {
     const p0 = ctrl[(i - 1 + n) % n], p1 = ctrl[i], p2 = ctrl[(i + 1) % n], p3 = ctrl[(i + 2) % n];
     for (let k = 0; k < 60; k++) {
       const t = k / 60, t2 = t * t, t3 = t2 * t;
@@ -1227,6 +1269,73 @@ function onLine(tr, px, pz) {
     if (segDist(px, pz, tr.pts[i], tr.pts[(i + 1) % tr.N]) < GEO.lineHalf) return true;
   }
   return false;
+}
+
+// Hazır pistler. İlk nokta başlangıç çizgisi; önünde ve arkasında düzlük var.
+const PISTLER = [
+  { ad: 'Karışık', nokta: [[-70, -40], [-20, -46], [30, -44], [70, -36], [84, -12], [72, 10], [48, 14], [34, 32], [10, 44],
+    [-16, 38], [-26, 16], [-44, 8], [-66, 18], [-84, 4], [-84, -24]] },
+  { ad: 'Oval', nokta: [[0, -42], [32, -42], [58, -36], [77, -20], [84, 0], [77, 20], [58, 36], [32, 42], [0, 42],
+    [-32, 42], [-58, 36], [-77, 20], [-84, 0], [-77, -20], [-58, -36], [-32, -42]] },
+  { ad: 'Sekiz', nokta: [[24, 13], [46, 29], [68, 28], [83, 0], [68, -28], [46, -29], [24, -13], [0, 0], [-24, 13],
+    [-46, 29], [-68, 28], [-83, 0], [-68, -28], [-46, -29], [-24, -13], [0, 0]] },
+  { ad: 'Köşeli', kose: 3, nokta: [[-10, -42], [82, -42], [82, 0], [36, 0], [36, 42], [-36, 42], [-36, 6], [-82, 6], [-82, -42]] },
+  { ad: 'Kıvrımlı', nokta: [[-30, -42], [20, -42], [66, -40], [84, -20], [76, 4], [58, 6], [48, -10], [34, -16], [20, -4], [18, 18], [4, 30],
+    [-12, 20], [-16, -2], [-32, -12], [-46, 0], [-46, 24], [-62, 36], [-80, 24], [-84, -8], [-74, -34]] }
+];
+
+function yolUzunlugu(p) {
+  let L = 0;
+  for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  return L;
+}
+
+// Açık bir çizgiyi aralik cm'de bir noktalara böler (son nokta dahil değil).
+function esitBol(p, adet) {
+  const L = yolUzunlugu(p), out = [];
+  let j = 1, once = 0, seg = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]);
+  for (let k = 0; k < adet; k++) {
+    const d = k / adet * L;
+    while (once + seg < d && j < p.length - 1) { once += seg; j++; seg = Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]); }
+    const u = seg ? (d - once) / seg : 0;
+    out.push([p[j - 1][0] + (p[j][0] - p[j - 1][0]) * u, p[j - 1][1] + (p[j][1] - p[j - 1][1]) * u]);
+  }
+  return out;
+}
+
+// Elle çizilen çizgiden pist noktaları: titremeyi alır, uçları birleştirir, başlangıcı en düz yere koyar.
+// Döner: { nokta } ya da { sorun: 'kisa' | 'acik' }
+function cizimdenPist(ham) {
+  const p = ham.filter((a, i) => !i || Math.hypot(a[0] - ham[i - 1][0], a[1] - ham[i - 1][1]) > 0.01);
+  if (p.length < 8 || yolUzunlugu(p) < 150) return { sorun: 'kisa' };
+  const son = p[p.length - 1];
+  if (Math.hypot(son[0] - p[0][0], son[1] - p[0][1]) > 30) return { sorun: 'acik' };
+  const kapali = p.concat([p[0]]);
+  let q = esitBol(kapali, Math.max(12, Math.round(yolUzunlugu(kapali) / 7)));
+  const n = q.length;
+  for (let tur = 0; tur < 2; tur++) q = q.map((a, i) => {
+    const o = q[(i - 1 + n) % n], s = q[(i + 1) % n];
+    return [(o[0] + 2 * a[0] + s[0]) / 4, (o[1] + 2 * a[1] + s[1]) / 4];
+  });
+  // Robot çizginin 30 cm gerisinden başlar: önceki 5 aralığın toplam dönüşü en az olan nokta
+  const donus = q.map((a, i) => {
+    const o = q[(i - 1 + n) % n], s = q[(i + 1) % n];
+    const d = Math.atan2(s[1] - a[1], s[0] - a[0]) - Math.atan2(a[1] - o[1], a[0] - o[0]);
+    return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+  });
+  let iyi = 0, enAz = 1e9;
+  for (let i = 0; i < n; i++) {
+    let t = 0;
+    for (let k = -5; k <= 1; k++) t += donus[(i + k + n) % n];
+    if (t < enAz) { enAz = t; iyi = i; }
+  }
+  return { nokta: q.slice(iyi).concat(q.slice(0, iyi)).map((a) => [Math.round(a[0] * 10) / 10, Math.round(a[1] * 10) / 10]) };
+}
+
+function pistSiniri(tr) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const p of tr.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+  return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hw: (x1 - x0) / 2 + 24, hh: (z1 - z0) / 2 + 24 };
 }
 
 function newSim(tr) {
@@ -1282,15 +1391,7 @@ function simStep(sim, tr, dt, bounds) {
   const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }).replace('-', '−');
   const clampPwm = (v) => Math.max(-AYAR.MAKS_HIZ, Math.min(AYAR.MAKS_HIZ, v));
 
-  const TRACK = buildTrack([
-    [-70, -40], [-20, -46], [30, -44], [70, -36], [84, -12], [72, 10], [48, 14], [34, 32], [10, 44],
-    [-16, 38], [-26, 16], [-44, 8], [-66, 18], [-84, 4], [-84, -24]
-  ]);
-  const BOUNDS = (() => {
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const p of TRACK.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-    return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hw: (x1 - x0) / 2 + 24, hh: (z1 - z0) / 2 + 24 };
-  })();
+  let TRACK = buildTrack(PISTLER[0].nokta), BOUNDS = pistSiniri(TRACK);
 
   function verdict(out) {
     switch (out.kod) {
@@ -1984,6 +2085,74 @@ function simStep(sim, tr, dt, bounds) {
     listEl.appendChild(li);
   });
 
+  // ---------------- Pist seçimi ve elle çizim ----------------
+  function pistKutusu(degistir) {
+    const ANAHTAR = 'cizgi-izleyen:pist', NS = 'http://www.w3.org/2000/svg';
+    const kutu = $('#pistler'), tahta = $('#pist-tahta'), iz = $('#pist-iz'), durum = $('#pist-durum'), alan = $('#pist-cizim');
+    const yolD = (p, kapat) => p.map((a, i) => (i ? 'L' : 'M') + a[0].toFixed(1) + ' ' + a[1].toFixed(1)).join('') + (kapat ? 'Z' : '');
+    let benim = null, secili = 0;
+    try { const k = JSON.parse(localStorage.getItem(ANAHTAR)); if (Array.isArray(k) && k.length >= 12 && k.length < 400 && k.every((a) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && Math.abs(v) <= 100))) benim = k; } catch (_) { /* kayıt yoksa ya da bozuksa yok say */ }
+
+    function sec(i, yol) {
+      secili = i;
+      kutu.querySelectorAll('input').forEach((g) => { g.checked = +g.value === i; });
+      alan.hidden = i !== PISTLER.length;
+      if (yol) degistir(yol);
+    }
+    PISTLER.concat([{ ad: 'Kendin çiz' }]).forEach((p, i) => {
+      const et = document.createElement('label'), g = document.createElement('input'), svg = document.createElementNS(NS, 'svg'), y = document.createElementNS(NS, 'path'), ad = document.createElement('span');
+      et.className = 'pist'; g.type = 'radio'; g.name = 'pist'; g.value = String(i); g.checked = i === 0;
+      svg.setAttribute('viewBox', '-94 -56 188 112'); svg.setAttribute('aria-hidden', 'true');
+      if (p.nokta) y.setAttribute('d', yolD(buildTrack(p.nokta, p.kose).pts.filter((_, k) => k % 3 === 0), true));
+      else { y.setAttribute('d', benim ? yolD(benim, true) : 'M-60 20C-40 -50 -5 50 20 0S55 -30 66 -8'); if (!benim) y.setAttribute('stroke-dasharray', '14 11'); }
+      ad.textContent = p.ad;
+      svg.appendChild(y); et.append(g, svg, ad); kutu.appendChild(et);
+      g.addEventListener('change', () => {
+        if (p.nokta) sec(i, buildTrack(p.nokta, p.kose));
+        else { sec(i, benim && buildTrack(benim)); if (benim) iz.setAttribute('d', yolD(benim, true)); }
+      });
+    });
+
+    let ham = null;
+    const yer = (ev) => {
+      const m = tahta.getScreenCTM().inverse(), q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m);
+      return [Math.max(-84, Math.min(84, q.x)), Math.max(-46, Math.min(46, q.y))];
+    };
+    tahta.addEventListener('pointerdown', (ev) => {
+      if (ev.button) return;
+      ev.preventDefault();
+      tahta.setPointerCapture(ev.pointerId);
+      ham = [yer(ev)];
+      durum.textContent = 'Başladığın yere dönünce bırak.';
+    });
+    tahta.addEventListener('pointermove', (ev) => {
+      if (!ham) return;
+      const q = yer(ev), s = ham[ham.length - 1];
+      if (Math.hypot(q[0] - s[0], q[1] - s[1]) < 1.2) return;
+      ham.push(q);
+      iz.setAttribute('d', yolD(ham));
+    });
+    const birak = () => {
+      if (!ham) return;
+      const r = cizimdenPist(ham);
+      ham = null;
+      if (r.sorun) {
+        durum.textContent = r.sorun === 'kisa' ? 'Bu çizgi çok kısa. Tahtanın çoğunu kullanan bir pist çiz.' : 'Uçlar birleşmedi. Çizgiyi başladığın yerin yakınında bitir.';
+        return;
+      }
+      benim = r.nokta;
+      try { localStorage.setItem(ANAHTAR, JSON.stringify(benim)); } catch (_) { /* gizli pencerede kayıt kapalı olabilir */ }
+      iz.setAttribute('d', yolD(benim, true));
+      const kucuk = kutu.lastElementChild.querySelector('path');
+      kucuk.setAttribute('d', yolD(benim, true)); kucuk.removeAttribute('stroke-dasharray');
+      const yol = buildTrack(benim);
+      durum.textContent = 'Pist hazır: ' + Math.round(yol.len) + ' cm. Başlat\'a bas, robot çizdiğin yönde gider.';
+      sec(PISTLER.length, yol);
+    };
+    tahta.addEventListener('pointerup', birak);
+    tahta.addEventListener('pointercancel', () => { ham = null; iz.setAttribute('d', benim ? yolD(benim, true) : ''); });
+  }
+
   function showFallback() {
     $('#fallback').hidden = false;
     $('#hint').hidden = true;
@@ -2035,38 +2204,56 @@ function simStep(sim, tr, dt, bounds) {
     controls.addEventListener('start', () => { controls.autoRotate = false; });
 
     // ---- pist ----
-    const matBoard = new THREE.Mesh(new THREE.BoxGeometry(BOUNDS.hw * 2, 0.6, BOUNDS.hh * 2), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.95 }));
-    matBoard.position.set(BOUNDS.cx, -0.3, BOUNDS.cz);
-    matBoard.receiveShadow = true;
-    scene.add(matBoard);
-
-    const N = TRACK.N, pos = new Float32Array(N * 6), nor = new Float32Array(N * 6), idx = [];
-    for (let k = 0; k < N; k++) {
-      const p = TRACK.pts[k], t = TRACK.tan[k], nx = -t[1], nz = t[0], h = GEO.lineHalf;
-      pos.set([p[0] + nx * h, 0.02, p[1] + nz * h, p[0] - nx * h, 0.02, p[1] - nz * h], k * 6);
-      nor.set([0, 1, 0, 0, 1, 0], k * 6);
-      const a = k * 2, b = a + 1, c = ((k + 1) % N) * 2, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    lineGeo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    lineGeo.setIndex(idx);
+    const pistGrubu = new THREE.Group();
+    scene.add(pistGrubu);
+    const zeminMat = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.95 });
     const tapeMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.55, side: THREE.DoubleSide });
-    const tape = new THREE.Mesh(lineGeo, tapeMat);
-    tape.receiveShadow = true;
-    scene.add(tape);
+    const yaziMat = baslangicYazisi();
+    function pistiKur() {
+      pistGrubu.children.slice().forEach((m) => { pistGrubu.remove(m); m.geometry.dispose(); });
+      const matBoard = new THREE.Mesh(new THREE.BoxGeometry(BOUNDS.hw * 2, 0.6, BOUNDS.hh * 2), zeminMat);
+      matBoard.position.set(BOUNDS.cx, -0.3, BOUNDS.cz);
+      matBoard.receiveShadow = true;
+      pistGrubu.add(matBoard);
 
-    const p0 = TRACK.pts[0], t0 = TRACK.tan[0];
-    const bandGeo = new THREE.PlaneGeometry(TRACK.band.across * 2, TRACK.band.half * 2);
-    bandGeo.rotateX(-Math.PI / 2);
-    const band = new THREE.Mesh(bandGeo, tapeMat);
-    band.position.set(p0[0], 0.025, p0[1]);
-    band.rotation.y = Math.atan2(t0[0], t0[1]);
-    band.receiveShadow = true;
-    scene.add(band);
+      const N = TRACK.N, pos = new Float32Array(N * 6), nor = new Float32Array(N * 6), idx = [];
+      for (let k = 0; k < N; k++) {
+        const p = TRACK.pts[k], t = TRACK.tan[k], nx = -t[1], nz = t[0], h = GEO.lineHalf;
+        pos.set([p[0] + nx * h, 0.02, p[1] + nz * h, p[0] - nx * h, 0.02, p[1] - nz * h], k * 6);
+        nor.set([0, 1, 0, 0, 1, 0], k * 6);
+        const a = k * 2, b = a + 1, c = ((k + 1) % N) * 2, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+      const lineGeo = new THREE.BufferGeometry();
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      lineGeo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      lineGeo.setIndex(idx);
+      const tape = new THREE.Mesh(lineGeo, tapeMat);
+      tape.receiveShadow = true;
+      pistGrubu.add(tape);
 
-    (function startLabel() {
+      const p0 = TRACK.pts[0], t0 = TRACK.tan[0];
+      const bandGeo = new THREE.PlaneGeometry(TRACK.band.across * 2, TRACK.band.half * 2);
+      bandGeo.rotateX(-Math.PI / 2);
+      const band = new THREE.Mesh(bandGeo, tapeMat);
+      band.position.set(p0[0], 0.025, p0[1]);
+      band.rotation.y = Math.atan2(t0[0], t0[1]);
+      band.receiveShadow = true;
+      pistGrubu.add(band);
+
+      const geo = new THREE.PlaneGeometry(22, 4.7);
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, yaziMat);
+      const nx = -t0[1], nz = t0[0];
+      const side = (nx * (p0[0] - BOUNDS.cx) + nz * (p0[1] - BOUNDS.cz)) > 0 ? 1 : -1;
+      m.position.set(p0[0] + nx * side * 12, 0.03, p0[1] + nz * side * 12);
+      // Yazı "Tüm pist" kamerasından (+z tarafı) hep düz okunur
+      m.rotation.y = Math.atan2(-t0[1], t0[0]) + (t0[0] < 0 ? Math.PI : 0);
+      pistGrubu.add(m);
+    }
+    pistiKur();
+
+    function baslangicYazisi() {
       const c = document.createElement('canvas');
       c.width = 1024; c.height = 220;
       const g = c.getContext('2d');
@@ -2076,15 +2263,8 @@ function simStep(sim, tr, dt, bounds) {
       g.fillText('BAŞLANGIÇ', 512, 116);
       const tex = new THREE.CanvasTexture(c);
       tex.encoding = THREE.sRGBEncoding;
-      const geo = new THREE.PlaneGeometry(22, 4.7);
-      geo.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9 }));
-      const nx = -t0[1], nz = t0[0];
-      const side = (nx * (p0[0] - BOUNDS.cx) + nz * (p0[1] - BOUNDS.cz)) > 0 ? 1 : -1;
-      m.position.set(p0[0] + nx * side * 12, 0.03, p0[1] + nz * side * 12);
-      m.rotation.y = Math.atan2(-t0[1], t0[0]) + (side > 0 ? 0 : Math.PI);
-      scene.add(m);
-    })();
+      return new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9 });
+    }
 
     // ---- robot ----
     const R = buildRobot();
@@ -2262,6 +2442,16 @@ function simStep(sim, tr, dt, bounds) {
     }
     $('#reset').addEventListener('click', () => { setRunning(false); resetSim(); });
 
+    // Yeni pist: çizgi, zemin ve robot birlikte yenilenir; kamera pistin tamamını gösterir
+    pistKutusu((yol) => {
+      TRACK = yol; BOUNDS = pistSiniri(TRACK);
+      pistiKur();
+      setRunning(false);
+      camMode = 'top'; syncCam();
+      resetSim();
+      flyTo(topPose);
+    });
+
     const sliders = [['k-taban', 'o-taban', 'TABAN_HIZ'], ['k-kp', 'o-kp', 'KP'], ['k-fren', 'o-fren', 'VIRAJ_FRENI']];
     sliders.forEach(([id, out, key]) => {
       const el = $('#' + id);
@@ -2305,6 +2495,7 @@ function simStep(sim, tr, dt, bounds) {
       renderer.setSize(W, H, false);
       camera.aspect = W / H;
       camera.updateProjectionMatrix();
+      renderer.render(scene, camera); // boyut değişince tuval silinir; boş kare görünmesin
     }
     resize();
     if (window.ResizeObserver) new ResizeObserver(resize).observe(view);
