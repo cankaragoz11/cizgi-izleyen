@@ -242,6 +242,22 @@
   .led-dot.hizli { animation: led .2s steps(2, jump-none) infinite; }
   @keyframes led { from { opacity: 1; } to { opacity: .15; } }
   @media (prefers-reduced-motion: reduce) { .led-dot { animation: none !important; } }
+  .liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+  .liste fieldset { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 18px 12px; margin: 0; min-width: 0; }
+  .liste legend { float: left; width: 100%; padding: 16px 0 6px; font: 720 1.02rem var(--font-display); font-stretch: 105%; }
+  .liste label { clear: both; display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; font-size: .95rem; cursor: pointer; }
+  .liste input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+  .liste input:checked + span { color: var(--muted); text-decoration: line-through; }
+  .liste-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+  .liste-alt span { margin-right: auto; }
+  @media print {
+    .yazdir .page > :not(#yaris), .yazdir .liste-alt, .yazdir #yaris .muted { display: none !important; }
+    .yazdir body { background: #fff; color: #000; }
+    .yazdir .page { padding: 0; }
+    .yazdir .liste { display: block; }
+    .yazdir .liste fieldset { border: 0; padding: 0; break-inside: avoid; background: none; }
+    .yazdir .liste input:checked + span { color: #000; text-decoration: none; }
+  }
   .sorunlar { display: grid; gap: 8px; max-width: 860px; }
   .sorunlar details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
   .sorunlar summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
@@ -1204,6 +1220,42 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
       <details name="sorun"><summary>Düz yolda zikzak çiziyor</summary><ol><li><code>KP</code> değerini 5'er 5'er azalt.</li><li>Sensör çubuğu sallanıyor mu, vidalarını sık.</li></ol></details>
       <details name="sorun"><summary>Virajda çizgiyi kaçırıyor</summary><ol><li>Önce <code>TABAN_HIZ</code> değerini 10 azalt.</li><li><code>KP</code> değerini 5'er 5'er artır. Zikzak başlarsa bir adım geri dön.</li><li>Keskin virajlarda <code>VIRAJ_FRENI</code> değerini artır.</li><li>Yeni ayarı önce yukarıdaki <b>Pistte sür</b> bölümünde deneyebilirsin.</li></ol></details>
       <details name="sorun"><summary>Pistin ortasında duruyor</summary><ol><li>Dört sensör 0,4 saniye boyunca siyah görürse robot durur. Geniş siyah alanlarda <code>TUM_SIYAH_DUR</code> süresini uzat.</li><li>Çizgiyi 3 saniye bulamazsa da durur. Bant kopmuş ya da kirlenmiş olabilir.</li><li>Durduktan sonra kart ışığı yavaş yanıp sönüyorsa Arduino yeniden başlamıştır. Pil zayıf ya da bir güç kablosu gevşek.</li></ol></details>
+    </div>
+  </section>
+
+  <section class="sec" id="yaris" aria-labelledby="yaris-h">
+    <div class="sec-head">
+      <p class="eyebrow">Yarış günü</p>
+      <h2 id="yaris-h">Yarıştan önce kontrol listesi</h2>
+      <p class="muted">Yaptığını işaretle. İşaretler bu cihazda kalır, telefondan da kullanabilirsin.</p>
+    </div>
+    <div class="liste" id="liste">
+      <fieldset><legend>Evden çıkmadan</legend>
+        <label><input type="checkbox" data-k="cikmadan1"><span>Yedek 6 AA pil, hepsi aynı marka ve yeni.</span></label>
+        <label><input type="checkbox" data-k="cikmadan2"><span>Bilgisayar, şarj aleti ve USB kablosu. Kablo sadece şarj değil, veri de taşıyor olsun.</span></label>
+        <label><input type="checkbox" data-k="cikmadan3"><span>Yıldız ve düz tornavida, trimpot için ince uçlu olan da.</span></label>
+        <label><input type="checkbox" data-k="cikmadan4"><span>Yedek jumper kablo, kablo bağı, bant ve makas.</span></label>
+        <label><input type="checkbox" data-k="cikmadan5"><span>Beyaz kâğıt ve siyah bant: sensörü denemek için.</span></label>
+        <label><input type="checkbox" data-k="cikmadan6"><span>Çalıştığını bildiğin kodun bilgisayarda bir kopyası. Alanda internet olmayabilir.</span></label>
+      </fieldset>
+      <fieldset><legend>Pistin yanında</legend>
+        <label><input type="checkbox" data-k="alan1"><span><b>MOD 1</b>: dört sensör de pistin kendi zemininde ve çizgisinde doğru görüyor mu? Salonun ışığı evdekinden farklıdır, gerekirse trimpotu yeniden ayarla.</span></label>
+        <label><input type="checkbox" data-k="alan2"><span>Vidalar sıkı, sensör çubuğu sallanmıyor, yerden 5–10 mm yukarıda.</span></label>
+        <label><input type="checkbox" data-k="alan3"><span>Kablolar tekere değmiyor, ENA ve ENB jumper'ları çıkarılmış.</span></label>
+        <label><input type="checkbox" data-k="alan4"><span>Tekerler temiz. Tozluysa hafif nemli bezle sil, kurusun.</span></label>
+        <label><input type="checkbox" data-k="alan5"><span><b>MOD 2</b>: tekerler havadayken iki motor da ileri dönüyor.</span></label>
+        <label><input type="checkbox" data-k="alan6"><span>Kartta <b>MOD 0</b> yüklü. Test modunda kalan robot yarışmaz.</span></label>
+      </fieldset>
+      <fieldset><legend>Başlama çizgisinde</legend>
+        <label><input type="checkbox" data-k="basla1"><span>Yeni piller takılı.</span></label>
+        <label><input type="checkbox" data-k="basla2"><span>Çizgi iki orta sensörün arasında, robot gidiş yönüne bakıyor.</span></label>
+        <label><input type="checkbox" data-k="basla3"><span>Güç verince 3 saniye bekler. Elini robottan çek, önünde durma.</span></label>
+      </fieldset>
+    </div>
+    <div class="liste-alt">
+      <span class="mono" id="liste-n" aria-live="polite"></span>
+      <button class="btn" id="liste-sil">İşaretleri temizle</button>
+      <button class="btn" id="liste-yaz">Yazdır</button>
     </div>
   </section>
 
@@ -2826,5 +2878,29 @@ function simStep(sim, tr, dt, bounds) {
 
     return { root, groups, spin, leds, boardLeds, spots, cables };
   }
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  // Yarış günü listesi: işaretler yalnızca bu tarayıcıda durur
+  const ANAHTAR = 'cizgi-yaris-listesi', kutular = [...document.querySelectorAll('#liste input')], $ = (id) => document.getElementById(id);
+  let secili = [];
+  try { const k = JSON.parse(localStorage.getItem(ANAHTAR)); if (Array.isArray(k)) secili = k; } catch (_) { /* kayıt kapalı olabilir */ }
+  const say = () => {
+    const n = kutular.filter((k) => k.checked).length;
+    $('liste-n').textContent = n === kutular.length ? 'Hepsi tamam. Kolay gelsin!' : n + ' / ' + kutular.length + ' tamam';
+    $('liste-sil').disabled = n === 0;
+  };
+  const kaydet = () => {
+    try { localStorage.setItem(ANAHTAR, JSON.stringify(kutular.filter((k) => k.checked).map((k) => k.dataset.k))); } catch (_) { /* kayıt kapalı olabilir */ }
+    say();
+  };
+  kutular.forEach((k) => { k.checked = secili.includes(k.dataset.k); k.addEventListener('change', kaydet); });
+  $('liste-sil').addEventListener('click', () => { kutular.forEach((k) => { k.checked = false; }); kaydet(); kutular[0].focus(); });
+  // Sadece bu düğmeyle yazdırınca yalnız liste basılır; tarayıcının kendi yazdırması bütün sayfayı basar
+  $('liste-yaz').addEventListener('click', () => { document.documentElement.classList.add('yazdir'); window.print(); });
+  window.addEventListener('afterprint', () => document.documentElement.classList.remove('yazdir'));
+  say();
 })();
 </script>
