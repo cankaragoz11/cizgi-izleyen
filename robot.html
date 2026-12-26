@@ -231,6 +231,22 @@
   svg .tv { fill: var(--muted); font: 600 9.5px var(--font-mono); letter-spacing: .08em; }
   .dwg { display: grid; gap: 12px; min-width: 0; }
   .scroll.dw svg { min-width: 560px; }
+  .led { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; }
+  .led h3 { font-size: 1rem; }
+  .led h3 span { font-weight: 400; font-size: .88rem; }
+  .led ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px 20px; font-size: .92rem; }
+  .led li { display: flex; gap: 10px; align-items: baseline; }
+  .led-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--muted); }
+  .led-dot.acik, .led-dot.yavas, .led-dot.hizli { background: #F5A623; border-color: #B97400; }
+  .led-dot.yavas { animation: led .5s steps(2, jump-none) infinite; }
+  .led-dot.hizli { animation: led .2s steps(2, jump-none) infinite; }
+  @keyframes led { from { opacity: 1; } to { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .led-dot { animation: none !important; } }
+  .sorunlar { display: grid; gap: 8px; max-width: 860px; }
+  .sorunlar details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  .sorunlar summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
+  .sorunlar summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+  .sorunlar ol { margin: 0; padding: 0 20px 16px 40px; display: grid; gap: 8px; font-size: .95rem; }
   h3.sub { font-size: clamp(1.15rem, 2.2vw, 1.4rem); }
   .tags-legend { font-size: .86rem; color: var(--muted); line-height: 1.9; }
   .tag {
@@ -1160,6 +1176,35 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
       <li><h3>Motor testi · MOD 2</h3><p>Tekerlekler havada, pil takılı. Ters dönen motor için <code>SOL_TERS</code> ya da <code>SAG_TERS</code> ayarını <code>true</code> yap.</p></li>
       <li><h3>Yarış · MOD 0</h3><p><code>TABAN_HIZ</code> 120 ile başla. Virajda kaçırıyorsa KP'yi artır, düzde zikzak çiziyorsa azalt. Sonra hızı adım adım yükselt.</p></li>
     </ol>
+  </section>
+
+  <section class="sec" id="sorun" aria-labelledby="sorun-h">
+    <div class="sec-head">
+      <p class="eyebrow">Çalışmıyorsa</p>
+      <h2 id="sorun-h">Sorun çözme</h2>
+      <p class="muted">Gördüğün sorunu aç, maddeleri sırayla dene. Her seferinde tek şeyi değiştir.</p>
+    </div>
+    <div class="led">
+      <h3>Kart üstündeki ışık ne diyor? <span class="muted">(MOD 0, “L” yazan ışık)</span></h3>
+      <ul>
+        <li><i class="led-dot yavas" aria-hidden="true"></i><span><b>Yavaş yanıp sönüyor:</b> 3 saniyelik başlama beklemesi.</span></li>
+        <li><i class="led-dot hizli" aria-hidden="true"></i><span><b>Hızlı yanıp sönüyor:</b> D2'deki butona basmanı bekliyor.</span></li>
+        <li><i class="led-dot acik" aria-hidden="true"></i><span><b>Sürekli yanıyor:</b> en az bir sensör çizgiyi görüyor.</span></li>
+        <li><i class="led-dot" aria-hidden="true"></i><span><b>Yarışta sönük:</b> hiçbir sensör çizgiyi görmüyor.</span></li>
+      </ul>
+    </div>
+    <div class="sorunlar">
+      <details name="sorun"><summary>Robotta hiç ışık yanmıyor</summary><ol><li>Pillerin yönüne ve jakın tam oturduğuna bak.</li><li>Pili çıkar, kartı USB ile tak. Işık yanıyorsa kart sağlam, sorun pil tarafında.</li><li>Multimetreyle pil yuvasını ölç. 6 yeni pil 9 V civarı verir. 7 V'un altındaysa pilleri değiştir.</li></ol></details>
+      <details name="sorun"><summary>Kod karta yüklenmiyor</summary><ol><li>Arduino IDE'de kart olarak <b>Arduino Uno</b>, port olarak kart takılınca beliren COM seçili olsun.</li><li>Port hiç çıkmıyorsa CH340 sürücüsünü kur ve başka bir USB kablosu dene. Bazı kablolar yalnızca şarj eder.</li></ol></details>
+      <details name="sorun"><summary>Motorlar hiç dönmüyor</summary><ol><li>Pil takılı mı? USB motorları döndüremez.</li><li>Robot açılınca 3 saniye bekler. <code>BUTON_KULLAN</code> <code>true</code> ise D2'deki butona basılmasını bekler.</li><li>ENA ve ENB jumper'ları çıkmış, D5 ve D6 kabloları 5V olmayan pinlere takılı olmalı.</li><li>L298N GND ile Arduino GND arasındaki kabloyu kontrol et.</li><li><b>MOD 2</b> yükle, tekerlekleri havaya kaldır. Burada dönüyorsa kablolar doğru, sorun sensörlerde ya da çizgidedir.</li></ol></details>
+      <details name="sorun"><summary>Motor vızıldıyor ama dönmüyor</summary><ol><li>Teker gövdeye ya da kabloya sürtüyor mu, elle çevirip bak.</li><li>Pil zayıf olabilir, yenisiyle dene.</li><li><code>TABAN_HIZ</code> değerini 10'ar 10'ar artır.</li></ol></details>
+      <details name="sorun"><summary>Bir teker ters dönüyor</summary><ol><li>Sol tekerse <code>SOL_TERS</code>, sağ tekerse <code>SAG_TERS</code> ayarını <code>true</code> yap. Ya da o motorun L298N'deki iki kablosunu yer değiştir.</li></ol></details>
+      <details name="sorun"><summary>Robot çizgiden kaçıyor</summary><ol><li><b>MOD 1</b> yükle, çizgiyi en soldaki sensörün altına getir. Seri Monitör'de S1 yerine S4 işaretleniyorsa sıra ters: <code>SENSOR_PIN</code> satırını <code>{A3, A2, A1, A0}</code> yap.</li><li><b>MOD 2</b> yükle. “SOL motor ileri” yazarken sağ teker dönüyorsa iki motorun kablolarını L298N'de karşılıklı değiştir.</li></ol></details>
+      <details name="sorun"><summary>Sensör hep siyah ya da hep beyaz görüyor</summary><ol><li>O sensörün trimpotunu yavaşça çevir. Beyazda ve siyahta farklı işaret verene kadar dene.</li><li>Sensör yerden 5–10 mm yukarıda olmalı.</li><li>Dört sensör de ters çalışıyorsa <code>CIZGI_SEVIYESI</code> ayarını <code>LOW</code> yap.</li><li>Güneş ışığı kızılötesi sensörü şaşırtır. Gölgede dene ve yarış yerinde yeniden ayarla.</li></ol></details>
+      <details name="sorun"><summary>Düz yolda zikzak çiziyor</summary><ol><li><code>KP</code> değerini 5'er 5'er azalt.</li><li>Sensör çubuğu sallanıyor mu, vidalarını sık.</li></ol></details>
+      <details name="sorun"><summary>Virajda çizgiyi kaçırıyor</summary><ol><li>Önce <code>TABAN_HIZ</code> değerini 10 azalt.</li><li><code>KP</code> değerini 5'er 5'er artır. Zikzak başlarsa bir adım geri dön.</li><li>Keskin virajlarda <code>VIRAJ_FRENI</code> değerini artır.</li><li>Yeni ayarı önce yukarıdaki <b>Pistte sür</b> bölümünde deneyebilirsin.</li></ol></details>
+      <details name="sorun"><summary>Pistin ortasında duruyor</summary><ol><li>Dört sensör 0,4 saniye boyunca siyah görürse robot durur. Geniş siyah alanlarda <code>TUM_SIYAH_DUR</code> süresini uzat.</li><li>Çizgiyi 3 saniye bulamazsa da durur. Bant kopmuş ya da kirlenmiş olabilir.</li><li>Durduktan sonra kart ışığı yavaş yanıp sönüyorsa Arduino yeniden başlamıştır. Pil zayıf ya da bir güç kablosu gevşek.</li></ol></details>
+    </div>
   </section>
 
   <p class="foot">Model temsilidir. Kitteki parçaların gerçek ölçüleri biraz farklı olabilir, yerleşim önerilen düzendir. Simülasyon <code>cizgi_izleyen.ino</code> ile aynı kuralları ve aynı ayar adlarını kullanır.</p>
