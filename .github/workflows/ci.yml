@@ -24,6 +24,8 @@ jobs:
         run: node tools/check.js
       - name: index.html robot.html'den güncel üretilmiş mi
         run: node tools/build-index.js --check
+      - name: Robot simülasyonda bütün pistleri dönüyor mu
+        run: node tools/sim-test.js
 
   sketch:
     name: Arduino UNO için derle
