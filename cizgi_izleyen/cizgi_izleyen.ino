@@ -55,6 +55,7 @@ const int MAKS_HIZ    = 255;  // hiçbir motor bundan hızlı dönmez
 const int ARAMA_HIZI  = 150;  // çizgi kaybolunca yerinde dönme hızı
 const float KP        = 30;   // dönüş sertliği: hata başına hız farkı
 const int VIRAJ_FRENI = 10;   // çizgi ortadan kaydıkça taban hızdan düşülen
+const int DUZ_HIZ     = 0;    // düzlükte çıkılacak hız (0 = kapalı, hep TABAN_HIZ)
 
 // Bir motor ters dönüyorsa true yap (ya da o motorun iki kablosunu değiştir)
 const bool SOL_TERS = false;
@@ -64,6 +65,7 @@ const bool SAG_TERS = false;
 const unsigned long BASLAMA_BEKLEME = 3000;  // güç verince bu kadar bekler
 const unsigned long TUM_SIYAH_DUR   = 400;   // 4 sensör bu kadar süre siyah görürse durur
 const unsigned long KAYIP_DUR       = 3000;  // çizgi bu kadar süre bulunamazsa durur
+const unsigned long DUZ_BEKLEME     = 300;   // çizgi bu kadar süre ortada kalırsa düzlük sayılır
 
 const bool BUTON_KULLAN = false;  // true: D2'deki butona basınca başlar
 
@@ -90,6 +92,7 @@ float sonHata = 0;                  // çizgi en son nerede görüldü
 unsigned long sonGorme = 0;         // çizgi en son ne zaman görüldü
 bool tumSiyah = false;              // 4 sensör de siyah mı görüyor
 unsigned long tumSiyahBaslangic = 0;
+unsigned long ortaBaslangic = 0;    // çizgi ne zamandan beri tam ortada
 
 // ===================== KURULUM =====================
 
@@ -121,6 +124,7 @@ void setup() {
   Serial.println(F("YARIS MODU"));
   baslamayiBekle();
   sonGorme = millis();
+  ortaBaslangic = millis();
 }
 
 void loop() {
@@ -143,6 +147,7 @@ void cizgiIzle() {
   // 1) Hiçbir sensör çizgiyi görmüyor: çizgi kaçtı.
   //    Çizgiyi en son hangi tarafta gördüysek o tarafa yerinde dön.
   if (adet == 0) {
+    ortaBaslangic = millis();
     if (millis() - sonGorme > KAYIP_DUR) {
       motorSur(0, 0);  // çok uzun süre bulamadı, güvenlik için dur
     } else if (sonHata < 0) {
@@ -159,6 +164,7 @@ void cizgiIzle() {
   // 2) Dört sensör de siyah: kavşak, bitiş bandı ya da robot havaya kalktı.
   //    Kısa sürerse kavşaktır, düz geç. Uzun sürerse dur.
   if (adet == 4) {
+    ortaBaslangic = millis();
     if (!tumSiyah) {
       tumSiyah = true;
       tumSiyahBaslangic = millis();
@@ -180,12 +186,22 @@ void cizgiIzle() {
   }
   float hata = (float)toplam / adet;
   sonHata = hata;
+  if (hata != 0) ortaBaslangic = millis();
 
   // Çizgi soldaysa sol motor yavaşlar, sağ motor hızlanır (robot sola döner).
   // Çizgi ortadan uzaklaştıkça iki motor da biraz yavaşlar (virajda fren).
-  int taban = TABAN_HIZ - VIRAJ_FRENI * fabs(hata);
+  int taban = duzlukHizi(millis() - ortaBaslangic) - VIRAJ_FRENI * fabs(hata);
   int duzeltme = KP * hata;
   motorSur(taban + duzeltme, taban - duzeltme);
+}
+
+// Çizgi bir süre tam ortada kaldıysa robot düzlüktedir: TABAN_HIZ'dan DUZ_HIZ'a yavaş yavaş
+// çıkar (5 milisaniyede 1). Çizgi ortadan kayınca hemen TABAN_HIZ'a döner.
+int duzlukHizi(unsigned long ortada) {
+  if (DUZ_HIZ <= TABAN_HIZ || ortada <= DUZ_BEKLEME) return TABAN_HIZ;
+  unsigned long artis = (ortada - DUZ_BEKLEME) / 5;
+  if (artis >= (unsigned long)(DUZ_HIZ - TABAN_HIZ)) return DUZ_HIZ;
+  return TABAN_HIZ + (int)artis;
 }
 
 // Sensörleri okur, s[] dizisine yazar (true = çizgi var).

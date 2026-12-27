@@ -495,6 +495,11 @@
           <input type="range" id="k-fren" min="0" max="40" step="1" value="10">
           <small>Çizgi ortadan kaydıkça iki motordan düşülen hız.</small>
         </div>
+        <div class="ctl">
+          <label for="k-duz">DUZ_HIZ <output id="o-duz">0</output></label>
+          <input type="range" id="k-duz" min="0" max="255" step="1" value="0">
+          <small>Düzlükte çıkılacak hız. 0 iken kapalı.</small>
+        </div>
         <div class="laps">
           <div><span>Tur</span><b id="lap-count">0</b></div>
           <div><span>Son tur</span><b id="lap-last">—</b></div>
@@ -1005,6 +1010,7 @@ const int MAKS_HIZ    = 255;  // hiçbir motor bundan hızlı dönmez
 const int ARAMA_HIZI  = 150;  // çizgi kaybolunca yerinde dönme hızı
 const float KP        = 30;   // dönüş sertliği: hata başına hız farkı
 const int VIRAJ_FRENI = 10;   // çizgi ortadan kaydıkça taban hızdan düşülen
+const int DUZ_HIZ     = 0;    // düzlükte çıkılacak hız (0 = kapalı, hep TABAN_HIZ)
 
 // Bir motor ters dönüyorsa true yap (ya da o motorun iki kablosunu değiştir)
 const bool SOL_TERS = false;
@@ -1014,6 +1020,7 @@ const bool SAG_TERS = false;
 const unsigned long BASLAMA_BEKLEME = 3000;  // güç verince bu kadar bekler
 const unsigned long TUM_SIYAH_DUR   = 400;   // 4 sensör bu kadar süre siyah görürse durur
 const unsigned long KAYIP_DUR       = 3000;  // çizgi bu kadar süre bulunamazsa durur
+const unsigned long DUZ_BEKLEME     = 300;   // çizgi bu kadar süre ortada kalırsa düzlük sayılır
 
 const bool BUTON_KULLAN = false;  // true: D2'deki butona basınca başlar
 
@@ -1040,6 +1047,7 @@ float sonHata = 0;                  // çizgi en son nerede görüldü
 unsigned long sonGorme = 0;         // çizgi en son ne zaman görüldü
 bool tumSiyah = false;              // 4 sensör de siyah mı görüyor
 unsigned long tumSiyahBaslangic = 0;
+unsigned long ortaBaslangic = 0;    // çizgi ne zamandan beri tam ortada
 
 // ===================== KURULUM =====================
 
@@ -1071,6 +1079,7 @@ void setup() {
   Serial.println(F("YARIS MODU"));
   baslamayiBekle();
   sonGorme = millis();
+  ortaBaslangic = millis();
 }
 
 void loop() {
@@ -1093,6 +1102,7 @@ void cizgiIzle() {
   // 1) Hiçbir sensör çizgiyi görmüyor: çizgi kaçtı.
   //    Çizgiyi en son hangi tarafta gördüysek o tarafa yerinde dön.
   if (adet == 0) {
+    ortaBaslangic = millis();
     if (millis() - sonGorme > KAYIP_DUR) {
       motorSur(0, 0);  // çok uzun süre bulamadı, güvenlik için dur
     } else if (sonHata < 0) {
@@ -1109,6 +1119,7 @@ void cizgiIzle() {
   // 2) Dört sensör de siyah: kavşak, bitiş bandı ya da robot havaya kalktı.
   //    Kısa sürerse kavşaktır, düz geç. Uzun sürerse dur.
   if (adet == 4) {
+    ortaBaslangic = millis();
     if (!tumSiyah) {
       tumSiyah = true;
       tumSiyahBaslangic = millis();
@@ -1130,12 +1141,22 @@ void cizgiIzle() {
   }
   float hata = (float)toplam / adet;
   sonHata = hata;
+  if (hata != 0) ortaBaslangic = millis();
 
   // Çizgi soldaysa sol motor yavaşlar, sağ motor hızlanır (robot sola döner).
   // Çizgi ortadan uzaklaştıkça iki motor da biraz yavaşlar (virajda fren).
-  int taban = TABAN_HIZ - VIRAJ_FRENI * fabs(hata);
+  int taban = duzlukHizi(millis() - ortaBaslangic) - VIRAJ_FRENI * fabs(hata);
   int duzeltme = KP * hata;
   motorSur(taban + duzeltme, taban - duzeltme);
+}
+
+// Çizgi bir süre tam ortada kaldıysa robot düzlüktedir: TABAN_HIZ'dan DUZ_HIZ'a yavaş yavaş
+// çıkar (5 milisaniyede 1). Çizgi ortadan kayınca hemen TABAN_HIZ'a döner.
+int duzlukHizi(unsigned long ortada) {
+  if (DUZ_HIZ <= TABAN_HIZ || ortada <= DUZ_BEKLEME) return TABAN_HIZ;
+  unsigned long artis = (ortada - DUZ_BEKLEME) / 5;
+  if (artis >= (unsigned long)(DUZ_HIZ - TABAN_HIZ)) return DUZ_HIZ;
+  return TABAN_HIZ + (int)artis;
 }
 
 // Sensörleri okur, s[] dizisine yazar (true = çizgi var).
@@ -1300,6 +1321,7 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
       <details name="sorun"><summary>Sensör hep siyah ya da hep beyaz görüyor</summary><ol><li>O sensörün trimpotunu yavaşça çevir. Beyazda ve siyahta farklı işaret verene kadar dene.</li><li>Sensör yerden 5–10 mm yukarıda olmalı.</li><li>Dört sensör de ters çalışıyorsa <code>CIZGI_SEVIYESI</code> ayarını <code>LOW</code> yap.</li><li>Güneş ışığı kızılötesi sensörü şaşırtır. Gölgede dene ve yarış yerinde yeniden ayarla.</li></ol></details>
       <details name="sorun"><summary>Düz yolda zikzak çiziyor</summary><ol><li><code>KP</code> değerini 5'er 5'er azalt.</li><li>Sensör çubuğu sallanıyor mu, vidalarını sık.</li></ol></details>
       <details name="sorun"><summary>Virajda çizgiyi kaçırıyor</summary><ol><li>Önce <code>TABAN_HIZ</code> değerini 10 azalt.</li><li><code>KP</code> değerini 5'er 5'er artır. Zikzak başlarsa bir adım geri dön.</li><li>Keskin virajlarda <code>VIRAJ_FRENI</code> değerini artır.</li><li>Yeni ayarı önce yukarıdaki <b>Pistte sür</b> bölümünde deneyebilirsin.</li></ol></details>
+      <details name="sorun"><summary>Tur süresini kısaltmak istiyoruz</summary><ol><li>Önce robot arka arkaya 5 turu çizgiden çıkmadan dönsün.</li><li><code>DUZ_HIZ</code> değerini <code>TABAN_HIZ</code>'ın 20 üstüne ayarla. Robot yalnızca düzlükte hızlanır, virajda eski hızına döner.</li><li>Viraj girişinde çizgiyi kaçırırsa <code>DUZ_HIZ</code> değerini düşür ya da <code>DUZ_BEKLEME</code> süresini uzat.</li><li>Her denemeyi <a href="#defter">Ayar defterine</a> yaz, hangisinin hızlı olduğunu görürsün.</li></ol></details>
       <details name="sorun"><summary>Pistin ortasında duruyor</summary><ol><li>Dört sensör 0,4 saniye boyunca siyah görürse robot durur. Geniş siyah alanlarda <code>TUM_SIYAH_DUR</code> süresini uzat.</li><li>Çizgiyi 3 saniye bulamazsa da durur. Bant kopmuş ya da kirlenmiş olabilir.</li><li>Durduktan sonra kart ışığı yavaş yanıp sönüyorsa Arduino yeniden başlamıştır. Pil zayıf ya da bir güç kablosu gevşek.</li></ol></details>
     </div>
   </section>
@@ -1350,16 +1372,23 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
 (function () {
   'use strict';
 // cizgi_izleyen.ino'daki ayarlar ve kurallar (birebir)
-const AYAR = { TABAN_HIZ: 130, KP: 30, VIRAJ_FRENI: 10, ARAMA_HIZI: 150, MAKS_HIZ: 255, TUM_SIYAH_DUR: 400, KAYIP_DUR: 3000 };
+const AYAR = { TABAN_HIZ: 130, KP: 30, VIRAJ_FRENI: 10, ARAMA_HIZI: 150, MAKS_HIZ: 255, TUM_SIYAH_DUR: 400, KAYIP_DUR: 3000, DUZ_HIZ: 0, DUZ_BEKLEME: 300 };
 const AGIRLIK = [-3, -1, 1, 3];
 // Robot ölçüleri (cm) ve basit motor modeli
 const GEO = { wheelR: 3.3, wheelBase: 15.8, sensorX: [2.25, 0.75, -0.75, -2.25], sensorZ: 6.7, axleZ: 3.0, lineHalf: 0.95, maxV: 70, dead: 40, tau: 0.08 };
+
+function duzlukHizi(ortada) {
+  const T = AYAR.TABAN_HIZ, D = AYAR.DUZ_HIZ;
+  if (D <= T || ortada <= AYAR.DUZ_BEKLEME) return T;
+  return Math.min(D, T + Math.trunc((ortada - AYAR.DUZ_BEKLEME) / 5));
+}
 
 function cizgiIzle(s, st, now) {
   let adet = 0;
   for (let i = 0; i < 4; i++) if (s[i]) adet++;
   const T = AYAR.TABAN_HIZ, A = AYAR.ARAMA_HIZI;
   if (adet === 0) {
+    st.ortaBaslangic = now;
     if (now - st.sonGorme > AYAR.KAYIP_DUR) return { sol: 0, sag: 0, kod: 'stop', hata: null };
     if (st.sonHata < 0) return { sol: -A, sag: A, kod: 'araSol', hata: null };
     if (st.sonHata > 0) return { sol: A, sag: -A, kod: 'araSag', hata: null };
@@ -1367,6 +1396,7 @@ function cizgiIzle(s, st, now) {
   }
   st.sonGorme = now;
   if (adet === 4) {
+    st.ortaBaslangic = now;
     if (!st.tumSiyah) { st.tumSiyah = true; st.tumSiyahBaslangic = now; }
     if (now - st.tumSiyahBaslangic > AYAR.TUM_SIYAH_DUR) return { sol: 0, sag: 0, kod: 'siyahDur', hata: null };
     return { sol: T, sag: T, kod: 'kavsak', hata: null };
@@ -1376,9 +1406,11 @@ function cizgiIzle(s, st, now) {
   for (let i = 0; i < 4; i++) if (s[i]) toplam += AGIRLIK[i];
   const hata = toplam / adet;
   st.sonHata = hata;
-  const taban = Math.trunc(T - AYAR.VIRAJ_FRENI * Math.abs(hata));
+  if (hata !== 0) st.ortaBaslangic = now;
+  const hiz = duzlukHizi(now - st.ortaBaslangic);
+  const taban = Math.trunc(hiz - AYAR.VIRAJ_FRENI * Math.abs(hata));
   const duzeltme = Math.trunc(AYAR.KP * hata);
-  return { sol: taban + duzeltme, sag: taban - duzeltme, kod: 'izle', hata };
+  return { sol: taban + duzeltme, sag: taban - duzeltme, kod: hiz > T ? 'duzluk' : 'izle', hata };
 }
 
 // Köşeleri yuvarlatılmış düz çizgiler (keskin dönüşlü pist). r: köşe yarıçapı (cm).
@@ -1520,7 +1552,7 @@ function newSim(tr) {
   const k = tr.N - 30, p = tr.pts[k], t = tr.tan[k];
   return {
     x: p[0], z: p[1], th: Math.atan2(t[0], t[1]), vL: 0, vR: 0, t: 0, idx: k,
-    st: { sonHata: 0, sonGorme: 0, tumSiyah: false, tumSiyahBaslangic: 0 },
+    st: { sonHata: 0, sonGorme: 0, tumSiyah: false, tumSiyahBaslangic: 0, ortaBaslangic: 0 },
     sens: [false, false, false, false], out: { sol: 0, sag: 0, kod: 'izle', hata: 0 },
     spinL: 0, spinR: 0, lapStart: null, laps: [], fell: false
   };
@@ -1578,6 +1610,7 @@ function simStep(sim, tr, dt, bounds) {
         const yon = out.hata < 0 ? 'sola' : 'sağa';
         return Math.abs(out.hata) >= 2 ? 'Sert ' + yon + ' döner' : 'Hafif ' + yon + ' döner';
       }
+      case 'duzluk': return 'Düzlük: hızlanıyor';
       case 'araSol': return 'Çizgi kayboldu: yerinde sola döner';
       case 'araSag': return 'Çizgi kayboldu: yerinde sağa döner';
       case 'araDuz': return 'Çizgi kayboldu: düz devam eder';
@@ -1590,7 +1623,7 @@ function simStep(sim, tr, dt, bounds) {
 
   // ---------------- Açıklama: bandı kaydır ----------------
   const SENS_MM = [-22.5, -7.5, 7.5, 22.5];
-  const expSt = { sonHata: 0, sonGorme: 0, tumSiyah: false, tumSiyahBaslangic: 0 };
+  const expSt = { sonHata: 0, sonGorme: 0, tumSiyah: false, tumSiyahBaslangic: 0, ortaBaslangic: 0 };
   const linePos = $('#line-pos');
 
   function arrowPath(x, pwm) {
@@ -1927,6 +1960,7 @@ function simStep(sim, tr, dt, bounds) {
     TABAN_HIZ: 130, KP: 30, VIRAJ_FRENI: 10, ARAMA_HIZI: 150, MAKS_HIZ: 255,
     SOL_TERS: false, SAG_TERS: false,
     BASLAMA_BEKLEME: 3000, TUM_SIYAH_DUR: 400, KAYIP_DUR: 3000, BUTON_KULLAN: false,
+    DUZ_HIZ: 0, DUZ_BEKLEME: 300,
     ENA: '5', IN1: '7', IN2: '8', IN3: '9', IN4: '10', ENB: '6', BUTON_PIN: '2',
     S1: 'A0', S2: 'A1', S3: 'A2', S4: 'A3'
   };
@@ -1940,7 +1974,7 @@ function simStep(sim, tr, dt, bounds) {
     };
     set('MOD', numTxt(c.MOD));
     set('CIZGI_SEVIYESI', c.CIZGI_SEVIYESI);
-    ['TABAN_HIZ', 'MAKS_HIZ', 'ARAMA_HIZI', 'KP', 'VIRAJ_FRENI', 'BASLAMA_BEKLEME', 'TUM_SIYAH_DUR', 'KAYIP_DUR'].forEach((k) => set(k, numTxt(c[k])));
+    ['TABAN_HIZ', 'MAKS_HIZ', 'ARAMA_HIZI', 'KP', 'VIRAJ_FRENI', 'BASLAMA_BEKLEME', 'TUM_SIYAH_DUR', 'KAYIP_DUR', 'DUZ_HIZ', 'DUZ_BEKLEME'].forEach((k) => set(k, numTxt(c[k])));
     ['SOL_TERS', 'SAG_TERS', 'BUTON_KULLAN'].forEach((k) => set(k, c[k] ? 'true' : 'false'));
     ['ENA', 'IN1', 'IN2', 'IN3', 'IN4', 'ENB', 'BUTON_PIN'].forEach((k) => set(k, c[k]));
     const order = c.SENSOR_TERS ? [c.S4, c.S3, c.S2, c.S1] : [c.S1, c.S2, c.S3, c.S4];
@@ -1974,6 +2008,8 @@ function simStep(sim, tr, dt, bounds) {
     if (+c.MAKS_HIZ < +c.TABAN_HIZ) out.push(['warn', 'MAKS_HIZ, TABAN_HIZ\'dan küçük: motorlar taban hıza hiç çıkamaz.']);
     if (+c.TABAN_HIZ < 80) out.push(['warn', 'Düşük TABAN_HIZ\'da motorlar dönmeyebilir. Robot kımıldamıyorsa artır.']);
     if (+c.ARAMA_HIZI < 80) out.push(['warn', 'Düşük ARAMA_HIZI\'nda robot çizgiyi ararken yerinde dönemeyebilir.']);
+    if (+c.DUZ_HIZ > 0 && +c.DUZ_HIZ <= +c.TABAN_HIZ) out.push(['warn', 'DUZ_HIZ, TABAN_HIZ\'dan büyük olmalı; yoksa robot düzlükte hızlanmaz.']);
+    if (+c.DUZ_HIZ > +c.MAKS_HIZ) out.push(['warn', 'DUZ_HIZ, MAKS_HIZ\'dan büyük: robot düzlükte en fazla MAKS_HIZ ile gider.']);
     if (+c.KP === 0) out.push(['warn', 'KP 0 iken robot çizgiye göre hiç dönmez.']);
     if (+c.TUM_SIYAH_DUR < 150) out.push(['warn', 'TUM_SIYAH_DUR çok kısa: robot kavşaklarda durabilir.']);
     if (+c.KAYIP_DUR < 1000) out.push(['warn', 'KAYIP_DUR çok kısa: robot keskin virajda çizgiyi bulamadan durabilir.']);
@@ -2043,6 +2079,7 @@ function simStep(sim, tr, dt, bounds) {
       { k: 'TABAN_HIZ', type: 'range', min: 0, max: 255, step: 1, help: 'Çizgi ortadayken iki motorun hızı.' },
       { k: 'KP', type: 'range', min: 0, max: 150, step: 0.5, help: 'Dönüş sertliği. Az gelirse virajda kaçar, çok gelirse düzde zikzak çizer.' },
       { k: 'VIRAJ_FRENI', type: 'range', min: 0, max: 40, step: 1, help: 'Çizgi ortadan kaydıkça iki motordan düşülen hız.' },
+      { k: 'DUZ_HIZ', type: 'range', min: 0, max: 255, step: 1, help: 'Düzlükte çıkılacak hız. 0 kapalı demek. Önce robot pisti rahat dönsün, sonra 10\'ar 10\'ar artır.' },
       { k: 'ARAMA_HIZI', type: 'range', min: 0, max: 255, step: 1, help: 'Çizgi kaybolunca yerinde dönme hızı.' },
       { k: 'MAKS_HIZ', type: 'range', min: 0, max: 255, step: 1, help: 'Hiçbir motor bundan hızlı dönmez. 9 V pille motorlar ısınırsa düşür.' }] },
     { g: 'Motor yönü', items: [
@@ -2051,7 +2088,8 @@ function simStep(sim, tr, dt, bounds) {
     { g: 'Süreler', items: [
       { k: 'BASLAMA_BEKLEME', type: 'num', min: 0, max: 20000, step: 500, help: 'Güç verildikten sonra robot bu kadar bekler.' },
       { k: 'TUM_SIYAH_DUR', type: 'num', min: 50, max: 5000, step: 50, help: '4 sensör bu kadar süre siyah görürse durur (bitiş bandı).' },
-      { k: 'KAYIP_DUR', type: 'num', min: 200, max: 20000, step: 500, help: 'Çizgi bu kadar süre bulunamazsa durur.' }] },
+      { k: 'KAYIP_DUR', type: 'num', min: 200, max: 20000, step: 500, help: 'Çizgi bu kadar süre bulunamazsa durur.' },
+      { k: 'DUZ_BEKLEME', type: 'num', min: 0, max: 5000, step: 50, help: 'Çizgi bu kadar süre ortada kalırsa robot hızlanmaya başlar (DUZ_HIZ açıksa).' }] },
     { g: 'Başlatma', items: [
       { k: 'BUTON_KULLAN', type: 'switch', label: 'Butona basınca başla', help: 'Kapalıyken BASLAMA_BEKLEME kadar bekleyip kendisi başlar. Buton D2 ile GND arasına.' }] },
     { g: 'Pinler', adv: true, items: ['ENA', 'IN1', 'IN2', 'IN3', 'IN4', 'ENB', 'S1', 'S2', 'S3', 'S4', 'BUTON_PIN'].map((k) => ({ k: k, type: 'pin', code: /^S\d/.test(k) ? 'SENSOR_PIN' : k })) }
@@ -2140,7 +2178,7 @@ function simStep(sim, tr, dt, bounds) {
   }));
 
   // Simülasyon sürgüleriyle bağlantı
-  const SIM_SLIDERS = { TABAN_HIZ: ['k-taban', 'o-taban'], KP: ['k-kp', 'o-kp'], VIRAJ_FRENI: ['k-fren', 'o-fren'] };
+  const SIM_SLIDERS = { TABAN_HIZ: ['k-taban', 'o-taban'], KP: ['k-kp', 'o-kp'], VIRAJ_FRENI: ['k-fren', 'o-fren'], DUZ_HIZ: ['k-duz', 'o-duz'] };
   Object.keys(SIM_SLIDERS).forEach((k) => {
     const el = $('#' + SIM_SLIDERS[k][0]);
     el.addEventListener('input', () => setSetting(k, +el.value, 'sim'));
@@ -2245,7 +2283,7 @@ function simStep(sim, tr, dt, bounds) {
   if (location.hash === '#v2') { applyPreset('v2'); setTimeout(() => $('#kod').scrollIntoView(), 400); }
 
   // ---------------- Ayar defteri: pistte denenen turlar, yalnızca bu tarayıcıda ----------------
-  function turAyarlari() { return ['TABAN_HIZ', 'KP', 'VIRAJ_FRENI', 'ARAMA_HIZI', 'MAKS_HIZ']; }
+  function turAyarlari() { return ['TABAN_HIZ', 'KP', 'VIRAJ_FRENI', 'ARAMA_HIZI', 'MAKS_HIZ', 'DUZ_HIZ']; }
   (function ayarDefteri() {
     const DEPO = 'cizgi-ayar-defteri', EN_COK = 200, bas = $('#tur-bas'), sayac = $('#tur-sayac'), sure = $('#tur-sure'), not = $('#tur-not'), uyari = $('#tur-uyari');
     const sn = (x) => x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2253,6 +2291,8 @@ function simStep(sim, tr, dt, bounds) {
     // Kayıt: { z: ne zaman (ms), s: saniye ya da null, ok: turu tamamladı mı, n: not, a: ayarlar }. Bozuk kayıt atlanır.
     try {
       const k = JSON.parse(localStorage.getItem(DEPO));
+      // DUZ_HIZ sonradan eklendi: eski kayıtlarda yok, o turlarda kapalıydı
+      if (Array.isArray(k)) k.forEach((t) => { if (t && t.a && t.a.DUZ_HIZ === undefined) t.a.DUZ_HIZ = 0; });
       if (Array.isArray(k)) turlar = k.filter((t) => t && t.a && turAyarlari().every((x) => Number.isFinite(t.a[x])) && (t.s === null || t.s > 0));
     } catch (e) { /* kayıt kapalı olabilir */ }
     const sakla = () => { try { localStorage.setItem(DEPO, JSON.stringify(turlar)); } catch (e) { uyari.textContent = 'Tarayıcı kaydetmeye izin vermiyor, sayfayı kapatınca silinir.'; } };
@@ -2717,7 +2757,7 @@ function simStep(sim, tr, dt, bounds) {
       flyTo(topPose);
     });
 
-    const sliders = [['k-taban', 'o-taban', 'TABAN_HIZ'], ['k-kp', 'o-kp', 'KP'], ['k-fren', 'o-fren', 'VIRAJ_FRENI']];
+    const sliders = [['k-taban', 'o-taban', 'TABAN_HIZ'], ['k-kp', 'o-kp', 'KP'], ['k-fren', 'o-fren', 'VIRAJ_FRENI'], ['k-duz', 'o-duz', 'DUZ_HIZ']];
     sliders.forEach(([id, out, key]) => {
       const el = $('#' + id);
       const apply = () => { AYAR[key] = +el.value; $('#' + out).textContent = el.value; renderExplainer(); };
