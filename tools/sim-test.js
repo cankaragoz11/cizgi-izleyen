@@ -35,6 +35,20 @@ for (const p of S.PISTLER) {
     `${p.ad}: ${Math.round(tr.len)} cm, 60 sn'de ${r.tur.length} tur, son tur ${r.tur.length ? r.tur[r.tur.length - 1].toFixed(1) : '-'} sn, çizgiden en çok ${r.uzak.toFixed(1)} cm`);
 }
 
+// Düzlükte hızlanma: açıkken de bütün pistler dönülmeli, düzlüğü olan pistte tur kısalmalı
+{
+  const son = (r) => r.tur[r.tur.length - 1];
+  const kose = S.PISTLER.find((p) => p.ad === 'Köşeli'), yol = S.buildTrack(kose.nokta, kose.kose), once = son(sur(yol, 40));
+  S.AYAR.DUZ_HIZ = 180;
+  for (const p of S.PISTLER) {
+    const r = sur(S.buildTrack(p.nokta, p.kose), 60);
+    say(!r.dustu && r.tur.length >= 3 && r.uzak < 12, `${p.ad}, DUZ_HIZ 180: ${r.tur.length} tur, son tur ${r.tur.length ? son(r).toFixed(1) : '-'} sn, çizgiden en çok ${r.uzak.toFixed(1)} cm`);
+  }
+  const sonra = son(sur(yol, 40));
+  say(sonra < once, `Köşeli pistte tur ${once.toFixed(2)} sn'den ${sonra.toFixed(2)} sn'ye indi`);
+  S.AYAR.DUZ_HIZ = 0;
+}
+
 // Elle çizim: titrek ama kapanan bir elips pist olur; kısa ya da açık çizgi olmaz
 const elips = (son) => Array.from({ length: 200 }, (_, i) => {
   const t = i / 200 * son;
