@@ -257,6 +257,34 @@
   .tl { display: flex; align-items: center; gap: 6px; padding-top: 6px; font-size: .88rem; color: var(--muted); }
   .liste .tl input { width: 84px; height: 36px; margin: 0; padding: 0 8px; box-sizing: border-box; text-align: right; font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
   .liste .tl input[aria-invalid="true"] { border-color: var(--accent); }
+  .tur { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 16px; }
+  .tur-ayar { margin: 0; font-size: .92rem; }
+  .tur-ayar b { display: block; margin: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
+  .tur-saat { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .tur-saat output { font-size: clamp(2.4rem, 9vw, 3.4rem); line-height: 1; min-width: 5.2ch; font-variant-numeric: tabular-nums; }
+  .tur-saat .btn { min-height: 52px; padding: 0 22px; }
+  .tur-alan { display: flex; flex-wrap: wrap; gap: 12px; }
+  .tur-alan label { display: grid; gap: 6px; font-size: .88rem; color: var(--muted); flex: 1 1 130px; }
+  .tur-alan .genis { flex: 5 1 260px; }
+  .tur-alan input { height: 44px; min-width: 0; width: 100%; padding: 0 12px; box-sizing: border-box; font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .tur-alan input[aria-invalid="true"] { border-color: var(--accent); }
+  .tur-dugme { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .tur-dugme .btn { min-height: 44px; }
+  .tur-ayar a { color: var(--accent); }
+  .tur-uyari { font-size: .92rem; }
+  .tur:has([aria-invalid="true"]) .tur-uyari { color: var(--accent); }
+  .tur-ozet { margin: 16px 0 10px; }
+  .turlar { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .turlar li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .turlar .en-iyi { border-color: var(--accent); }
+  .tur-sn { font: 700 1.2rem var(--font-mono); font-variant-numeric: tabular-nums; }
+  .tur-sn small { display: block; font: 400 .76rem var(--font-body); color: var(--muted); }
+  .tur-de { font-size: .88rem; min-width: 0; overflow-wrap: anywhere; }
+  .tur-de .mono span { white-space: nowrap; }
+  .tur-de .fark { color: var(--accent); font-weight: 700; }
+  .tur-de p { margin: 3px 0 0; color: var(--muted); }
+  .tur-is { display: flex; gap: 6px; }
+  @media (max-width: 640px) { .turlar li { grid-template-columns: 5.6rem minmax(0, 1fr); } .tur-is { grid-column: 1 / -1; } .tur-is .btn { flex: 1; min-height: 44px; } }
   .liste-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
   .liste-alt span { margin-right: auto; }
   @media print {
@@ -1221,6 +1249,32 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
     </ol>
   </section>
 
+  <section class="sec" id="defter" aria-labelledby="defter-h">
+    <div class="sec-head">
+      <p class="eyebrow">Pistte deneme</p>
+      <h2 id="defter-h">Ayar defteri</h2>
+      <p class="muted">Her turun süresini ayarlarıyla birlikte kaydet, hangi ayarın daha hızlı olduğunu gör. Kayıtlar bu cihazda kalır.</p>
+    </div>
+    <form class="tur" id="tur">
+      <p class="tur-ayar"><span class="muted">Şu anki ayarlar</span> <b class="mono" id="tur-ayar"></b> <span class="muted">Robota yüklediğin kodla aynı olmalı. <a href="#kod">Ayarları değiştir</a></span></p>
+      <div class="tur-saat">
+        <output class="mono" id="tur-sayac" aria-live="off">0,00</output>
+        <button class="btn primary" type="button" id="tur-bas">Kronometreyi başlat</button>
+      </div>
+      <div class="tur-alan">
+        <label>Süre (saniye)<input id="tur-sure" type="text" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="12,4"></label>
+        <label class="genis">Not<input id="tur-not" type="text" autocomplete="off" maxlength="120" placeholder="Örneğin: 3. virajda sallandı"></label>
+      </div>
+      <div class="tur-dugme">
+        <button class="btn" type="submit">Turu tamamladı, kaydet</button>
+        <button class="btn" type="button" id="tur-cikti">Çizgiden çıktı, kaydet</button>
+        <span class="tur-uyari" id="tur-uyari" role="status"></span>
+      </div>
+    </form>
+    <p class="mono tur-ozet" id="tur-ozet" aria-live="polite"></p>
+    <ol class="turlar" id="turlar"></ol>
+  </section>
+
   <section class="sec" id="sorun" aria-labelledby="sorun-h">
     <div class="sec-head">
       <p class="eyebrow">Çalışmıyorsa</p>
@@ -2096,6 +2150,7 @@ function simStep(sim, tr, dt, bounds) {
   let currentCode = '';
   function render(scrollKey) {
     currentCode = buildIno(INO, cfg);
+    $('#tur-ayar').textContent = turAyarlari().map((k) => k + '\u00a0' + numTxt(cfg[k])).join(' · ');
     const lines = currentCode.split('\n'), html = highlight(currentCode);
     let changed = 0;
     rowsEl.innerHTML = lines.map((l, i) => {
@@ -2188,6 +2243,92 @@ function simStep(sim, tr, dt, bounds) {
   }
   document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
   if (location.hash === '#v2') { applyPreset('v2'); setTimeout(() => $('#kod').scrollIntoView(), 400); }
+
+  // ---------------- Ayar defteri: pistte denenen turlar, yalnızca bu tarayıcıda ----------------
+  function turAyarlari() { return ['TABAN_HIZ', 'KP', 'VIRAJ_FRENI', 'ARAMA_HIZI', 'MAKS_HIZ']; }
+  (function ayarDefteri() {
+    const DEPO = 'cizgi-ayar-defteri', EN_COK = 200, bas = $('#tur-bas'), sayac = $('#tur-sayac'), sure = $('#tur-sure'), not = $('#tur-not'), uyari = $('#tur-uyari');
+    const sn = (x) => x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    let turlar = [], basladi = 0;
+    // Kayıt: { z: ne zaman (ms), s: saniye ya da null, ok: turu tamamladı mı, n: not, a: ayarlar }. Bozuk kayıt atlanır.
+    try {
+      const k = JSON.parse(localStorage.getItem(DEPO));
+      if (Array.isArray(k)) turlar = k.filter((t) => t && t.a && turAyarlari().every((x) => Number.isFinite(t.a[x])) && (t.s === null || t.s > 0));
+    } catch (e) { /* kayıt kapalı olabilir */ }
+    const sakla = () => { try { localStorage.setItem(DEPO, JSON.stringify(turlar)); } catch (e) { uyari.textContent = 'Tarayıcı kaydetmeye izin vermiyor, sayfayı kapatınca silinir.'; } };
+
+    function goster() {
+      let eniyi = null;
+      turlar.forEach((t) => { if (t.ok && t.s && (!eniyi || t.s < eniyi.s)) eniyi = t; });
+      const tamam = turlar.filter((t) => t.ok).length;
+      $('#tur-ozet').textContent = turlar.length ? turlar.length + ' tur, ' + tamam + ' tanesi tamamlandı' + (eniyi ? ' · en iyi ' + sn(eniyi.s) + ' sn' : '') : 'Henüz kayıtlı tur yok.';
+      const kutu = $('#turlar');
+      kutu.textContent = '';
+      // En yeni üstte. Bir önceki turdan farklı olan ayar renkli yazılır: neyi değiştirince ne olduğu görünsün.
+      for (let i = turlar.length - 1; i >= 0; i--) {
+        const t = turlar[i], once = turlar[i - 1], li = document.createElement('li');
+        const yap = (ad, sinif, yazi) => { const x = document.createElement(ad); if (sinif) x.className = sinif; x.textContent = yazi || ''; return x; };
+        if (t === eniyi) li.className = 'en-iyi';
+        const zaman = yap('div', 'tur-sn', t.s ? sn(t.s) : 'Çıktı');
+        zaman.append(yap('small', '', (i + 1) + '. tur' + (t === eniyi ? ', en iyi' : !t.ok && t.s ? ', çizgiden çıktı' : '')));
+        const detay = yap('div', 'tur-de'), ayar = yap('div', 'mono');
+        turAyarlari().forEach((k, j) => {
+          const fark = once && once.a[k] !== t.a[k];
+          if (j) ayar.append(' · ');
+          ayar.append(yap('span', fark ? 'fark' : '', k + ' ' + (fark ? numTxt(once.a[k]) + ' → ' : '') + numTxt(t.a[k])));
+        });
+        detay.append(ayar);
+        if (t.n) detay.append(yap('p', '', t.n));
+        const is = yap('div', 'tur-is'), don = yap('button', 'btn', 'Bu ayarlara dön'), sil = yap('button', 'btn', 'Sil');
+        don.type = sil.type = 'button';
+        don.setAttribute('aria-label', (i + 1) + '. turun ayarlarına dön');
+        sil.setAttribute('aria-label', (i + 1) + '. turu sil');
+        don.addEventListener('click', () => {
+          turAyarlari().forEach((k) => { cfg[k] = t.a[k]; });
+          applyAll('defter');
+          uyari.textContent = (i + 1) + '. turun ayarları koda yazıldı. Robota yeniden yükle.';
+        });
+        sil.addEventListener('click', () => {
+          if (sil.textContent === 'Sil') { sil.textContent = 'Emin misin?'; setTimeout(() => { if (sil.isConnected) sil.textContent = 'Sil'; }, 3000); return; }
+          turlar.splice(turlar.indexOf(t), 1); sakla(); goster(); $('#tur-ozet').scrollIntoView({ block: 'nearest' });
+        });
+        is.append(don, sil);
+        li.append(zaman, detay, is);
+        kutu.append(li);
+      }
+    }
+
+    function kaydet(ok) {
+      const s = Number(sure.value.trim().replace(',', '.')), gecerli = s > 0 && s < 3600;
+      const hata = (ok || sure.value.trim()) && !gecerli;
+      sure.toggleAttribute('aria-invalid', false);
+      if (hata) { sure.setAttribute('aria-invalid', 'true'); uyari.textContent = 'Süreyi saniye olarak yaz, örneğin 12,4.'; sure.focus(); return; }
+      if (basladi) durdur();
+      const a = {};
+      turAyarlari().forEach((k) => { a[k] = cfg[k]; });
+      turlar.push({ z: Date.now(), s: gecerli ? s : null, ok, n: not.value.trim(), a });
+      turlar = turlar.slice(-EN_COK);
+      uyari.textContent = turlar.length + '. tur kaydedildi.';
+      sakla(); goster();
+      sure.value = not.value = ''; sayac.textContent = sn(0);
+    }
+
+    function durdur() {
+      const s = (performance.now() - basladi) / 1000;
+      basladi = 0;
+      sayac.textContent = sn(s);
+      bas.textContent = 'Kronometreyi başlat';
+      return s;
+    }
+    const isle = () => { if (!basladi) return; sayac.textContent = sn((performance.now() - basladi) / 1000); requestAnimationFrame(isle); };
+    bas.addEventListener('click', () => {
+      if (basladi) { sure.value = sn(durdur()).replace(/\./g, ''); return; }
+      basladi = performance.now(); uyari.textContent = ''; bas.textContent = 'Durdur'; isle();
+    });
+    $('#tur').addEventListener('submit', (e) => { e.preventDefault(); if (basladi) sure.value = sn(durdur()).replace(/\./g, ''); kaydet(true); });
+    $('#tur-cikti').addEventListener('click', () => { if (basladi) sure.value = sn(durdur()).replace(/\./g, ''); kaydet(false); });
+    goster();
+  })();
 
   // ---------------- 3D ----------------
   const PARTS = [
