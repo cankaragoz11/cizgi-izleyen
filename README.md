@@ -40,8 +40,6 @@ Kodun başındaki `MOD` ayarını değiştirip tekrar yükle:
 | Sensör VCC / GND | 5V / GND |
 | Pil jakı | Arduino güç jakı |
 
-Henüz gerçek robotta denenmedi.
-
 ## English
 
 A school-team line-following robot built from a standard kit: Arduino UNO (CH340), an L298N dual motor driver, a 4-channel digital IR line sensor, two 6 V 250 RPM gear motors and 6 × AA batteries.
