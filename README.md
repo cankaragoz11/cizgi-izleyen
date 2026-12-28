@@ -9,7 +9,7 @@ Robotumuz **Versiyon 2** yerleşiminde (tekerlekler arkada, sensörler ön kenar
 | Dosya | Ne işe yarar |
 |---|---|
 | [`cizgi_izleyen/cizgi_izleyen.ino`](cizgi_izleyen/cizgi_izleyen.ino) | Arduino kodu. Arduino IDE ile açıp karta yükle. |
-| [`robot.html`](robot.html) | 3D model, pist simülasyonu (5 hazır pist + kendi pistini çizme), ölçüler, parça listesi (eksikler ve toplam tutar), kablolama şeması, ayar defteri (kronometre, her turun süresi ve ayarları), sorun çözme rehberi, yarış günü kontrol listesi ve ayar menülü kod üretici (claude.ai sayfasının kaynağı). |
+| [`robot.html`](robot.html) | 3D model, pist simülasyonu (5 hazır pist + kendi pistini çizme), ölçüler, parça listesi (eksikler ve toplam tutar), kablolama şeması, pisti A4 parçalara bölüp gerçek boyunda yazdırma, ayar defteri (kronometre, her turun süresi ve ayarları), sorun çözme rehberi, yarış günü kontrol listesi ve ayar menülü kod üretici (claude.ai sayfasının kaynağı). |
 | [`v2.html`](v2.html) | Versiyon 2: yarışma afişindeki yerleşim, farklar ve iki robotun yan yana simülasyonu. |
 | [`index.html`](index.html) | GitHub Pages sürümü. `robot.html` değişince `node tools/build-index.js` ile yeniden üret. |
 | [`tools/check.js`](tools/check.js) | Sayfaya gömülü kodun `.ino` ile aynı olduğunu ve satır sonlarını kontrol eder. CI bunu ve derlemeyi her push'ta çalıştırır. |

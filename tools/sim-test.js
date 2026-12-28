@@ -7,7 +7,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'robot.html'), 'utf8');
 const a = html.indexOf("// cizgi_izleyen.ino'daki ayarlar ve kurallar"), b = html.indexOf('  const $ = (s) =>');
 if (a < 0 || b < a) throw new Error('robot.html içinde simülasyon kodu bulunamadı');
-const S = new Function(html.slice(a, b) + '\nreturn { AYAR, PISTLER, buildTrack, pistSiniri, cizimdenPist, newSim, simStep, segDist };')();
+const S = new Function(html.slice(a, b) + '\nreturn { AYAR, PISTLER, KAGIT, parcala, buildTrack, pistSiniri, cizimdenPist, newSim, simStep, segDist };')();
 
 let failed = 0;
 const say = (tamam, msg) => { console.log((tamam ? 'tamam ' : 'HATA  ') + msg); if (!tamam) failed++; };
@@ -59,5 +59,15 @@ say(!!cizim.nokta, 'titrek elips pist oldu');
 if (cizim.nokta) { const r = sur(S.buildTrack(cizim.nokta), 40); say(r.tur.length >= 2 && !r.dustu, `çizilen pistte ${r.tur.length} tur`); }
 say(S.cizimdenPist(elips(Math.PI)).sorun === 'acik', 'yarım elips: uçlar birleşmiyor');
 say(S.cizimdenPist(elips(Math.PI * 2).map((q) => [q[0] / 6, q[1] / 6])).sorun === 'kisa', 'küçük karalama: çok kısa');
+
+// Kâğıda basılan pist: her boyda robot dönebilmeli, çizginin tamamı parçalarda olmalı, adlar tek olmalı
+for (const p of S.PISTLER) for (const o of [0.6, 0.8]) {
+  const tr = S.buildTrack(p.nokta.map((a) => [a[0] * o, a[1] * o]), p.kose), b = S.parcala(tr.pts), r = sur(tr, 40), yari = S.KAGIT.bant / 2;
+  const icinde = (x, z) => b.sayfalar.some((s) => x >= s.x - 1e-6 && x <= s.x + b.en + 1e-6 && z >= s.z - 1e-6 && z <= s.z + b.boy + 1e-6);
+  const tam = tr.pts.every((q, i) => [-yari, 0, yari].every((k) => icinde(q[0] - tr.tan[i][1] * k, q[1] + tr.tan[i][0] * k)));
+  const adlar = new Set(b.sayfalar.map((s) => s.ad));
+  say(tam && adlar.size === b.sayfalar.length && !r.dustu && r.tur.length >= 3 && r.uzak < 12,
+    `${p.ad}, kâğıtta %${o * 100}: ${b.sayfalar.length} parça, ${r.tur.length} tur`);
+}
 
 process.exit(failed ? 1 : 0);
