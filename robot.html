@@ -285,6 +285,16 @@
   .tur-de p { margin: 3px 0 0; color: var(--muted); }
   .tur-is { display: flex; gap: 6px; }
   @media (max-width: 640px) { .turlar li { grid-template-columns: 5.6rem minmax(0, 1fr); } .tur-is { grid-column: 1 / -1; } .tur-is .btn { flex: 1; min-height: 44px; } }
+  .kagit-kutu { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px 28px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .kagit-ayar { display: grid; gap: 12px; }
+  .kagit-ayar label { display: grid; gap: 6px; font-size: .88rem; color: var(--muted); }
+  .kagit-ayar select { height: 44px; width: 100%; min-width: 0; padding: 0 10px; font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .kagit-ayar .btn { min-height: 44px; }
+  .kagit-ayar p { margin: 0; }
+  .kagit-harita svg { display: block; width: 100%; height: auto; max-height: 420px; }
+  .kagit-not { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 75ch; }
+  .kagit-sayfalar { display: none; }
+  @media (max-width: 760px) { .kagit-kutu { grid-template-columns: minmax(0, 1fr); } }
   .liste-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
   .liste-alt span { margin-right: auto; }
   @media print {
@@ -297,6 +307,10 @@
     .yazdir .parca-satir:has(input:checked), .yazdir #parca fieldset:not(:has(input[type=checkbox]:not(:checked))) { display: none; }
     .yazdir #parcalar { columns: auto; }
     .yazdir #parca fieldset, .yazdir .parca-not, .yazdir .tl { color: #000; }
+    .yazdir #kagit > :not(.kagit-sayfalar) { display: none; }
+    .yazdir #kagit .kagit-sayfalar { display: block; }
+    .kagit-sayfalar svg { display: block; width: 210mm; height: 296.8mm; break-after: page; break-inside: avoid; }
+    .kagit-sayfalar svg:last-child { break-after: auto; }
     .yazdir .tl input { border: 0; border-bottom: 1px solid #000; border-radius: 0; background: none; color: #000; }
   }
   .sorunlar { display: grid; gap: 8px; max-width: 860px; }
@@ -1270,6 +1284,30 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
     </ol>
   </section>
 
+  <section class="sec" id="kagit" aria-labelledby="kagit-h">
+    <div class="sec-head">
+      <p class="eyebrow">Pistte deneme</p>
+      <h2 id="kagit-h">Pisti kâğıda bas</h2>
+      <p class="muted">Pisti gerçek boyunda A4 parçalara böler. Bas, kesik çizgiden kes, arkadan bantla, robotu üstünde dene.</p>
+    </div>
+    <div class="kagit-kutu">
+      <div class="kagit-ayar">
+        <label>Pist<select id="kagit-pist"></select></label>
+        <label>Boy<select id="kagit-boy"><option value="0.6">Küçük</option><option value="0.8">Orta</option><option value="1">Büyük</option></select></label>
+        <label>Çizgi<select id="kagit-cizgi"><option value="dolu">Siyah basılsın</option><option value="kenar">Yalnız kenarı basılsın, bandı ben yapıştırayım</option></select></label>
+        <p class="mono" id="kagit-ozet" role="status"></p>
+        <button class="btn primary" type="button" id="kagit-yaz">Yazdır</button>
+      </div>
+      <div class="kagit-harita" id="kagit-harita"></div>
+    </div>
+    <ul class="kagit-not">
+      <li>Yazdırırken ölçek <b>%100</b> ya da <b>gerçek boyut</b> olsun, “sayfaya sığdır” kapalı olsun. İlk sayfadaki şeridi cetvelle ölç: 10 cm çıkmalı.</li>
+      <li>Önce yalnız ilk sayfayı bas ve <b>MOD 1</b> ile sensörü siyah şeride tut. Bazı mürekkepli yazıcıların siyahını kızılötesi sensör görmez. Görmüyorsa lazer yazıcı kullan ya da çizgiye siyah elektrik bandı yapıştır.</li>
+      <li>Kâğıt kayarsa robot ek yerine takılır. Parçaları düz bir zemine ya da kartona sabitle.</li>
+    </ul>
+    <div class="kagit-sayfalar" id="kagit-sayfalar" aria-hidden="true"></div>
+  </section>
+
   <section class="sec" id="defter" aria-labelledby="defter-h">
     <div class="sec-head">
       <p class="eyebrow">Pistte deneme</p>
@@ -1546,6 +1584,37 @@ function pistSiniri(tr) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const p of tr.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
   return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hw: (x1 - x0) / 2 + 24, hh: (z1 - z0) / 2 + 24 };
+}
+
+// Pisti A4'e sığan parçalara böler. Yol noktaları cm, parça 19 × 27 cm (kesilecek kenarlar düşülmüş A4).
+// Kesim yerini ve yönü, en az sayfa çıkacak ve çizgi kesim kenarı boyunca gitmeyecek biçimde seçer.
+const KAGIT = { kisa: 19, uzun: 27, bant: 1.9 };
+function parcala(pts) {
+  const pay = KAGIT.bant / 2 + 0.05;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, iyi = null;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+  x0 -= pay; x1 += pay; z0 -= pay; z1 += pay;
+  for (const yatay of [false, true]) {
+    const en = yatay ? KAGIT.uzun : KAGIT.kisa, boy = yatay ? KAGIT.kisa : KAGIT.uzun;
+    for (let ox = 0; ox < en; ox++) for (let oz = 0; oz < boy; oz++) {
+      const kutular = new Set();
+      let kenarda = 0;
+      for (const p of pts) {
+        const u = p[0] - x0 + ox, v = p[1] - z0 + oz;
+        for (const a of [-pay, pay]) for (const b of [-pay, pay]) kutular.add(Math.floor((v + b) / boy) * 100 + Math.floor((u + a) / en));
+        if (Math.abs(u - Math.round(u / en) * en) < 1.5 || Math.abs(v - Math.round(v / boy) * boy) < 1.5) kenarda++;
+      }
+      const puan = kutular.size + kenarda / 12;
+      if (!iyi || puan < iyi.puan) iyi = { puan, yatay, en, boy, bx: x0 - ox, bz: z0 - oz, kutular };
+    }
+  }
+  const { yatay, en, boy, bx, bz } = iyi, sira = [...iyi.kutular].sort((a, b) => a - b);
+  const sutunlar = sira.map((k) => k % 100), satirlar = sira.map((k) => Math.floor(k / 100));
+  const s0 = Math.min(...sutunlar), r0 = Math.min(...satirlar);
+  return {
+    yatay, en, boy, genislik: x1 - x0, yukseklik: z1 - z0,
+    sayfalar: sira.map((k, i) => ({ ad: 'ABCDEFGHIJKL'[satirlar[i] - r0] + (sutunlar[i] - s0 + 1), x: bx + sutunlar[i] * en, z: bz + satirlar[i] * boy }))
+  };
 }
 
 function newSim(tr) {
@@ -2396,7 +2465,7 @@ function simStep(sim, tr, dt, bounds) {
     const kutu = $('#pistler'), tahta = $('#pist-tahta'), iz = $('#pist-iz'), durum = $('#pist-durum'), alan = $('#pist-cizim');
     const yolD = (p, kapat) => p.map((a, i) => (i ? 'L' : 'M') + a[0].toFixed(1) + ' ' + a[1].toFixed(1)).join('') + (kapat ? 'Z' : '');
     let benim = null, secili = 0;
-    try { const k = JSON.parse(localStorage.getItem(ANAHTAR)); if (Array.isArray(k) && k.length >= 12 && k.length < 400 && k.every((a) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && Math.abs(v) <= 100))) benim = k; } catch (_) { /* kayıt yoksa ya da bozuksa yok say */ }
+    try { const k = JSON.parse(localStorage.getItem(ANAHTAR)); if (Array.isArray(k) && k.length >= 12 && k.length < 400 && k.every((a) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && Math.abs(v) <= 100))) { benim = k; kagitCizimi(k); } } catch (_) { /* kayıt yoksa ya da bozuksa yok say */ }
 
     function sec(i, yol) {
       secili = i;
@@ -2450,6 +2519,7 @@ function simStep(sim, tr, dt, bounds) {
       iz.setAttribute('d', yolD(benim, true));
       const kucuk = kutu.lastElementChild.querySelector('path');
       kucuk.setAttribute('d', yolD(benim, true)); kucuk.removeAttribute('stroke-dasharray');
+      kagitCizimi(benim);
       const yol = buildTrack(benim);
       durum.textContent = 'Pist hazır: ' + Math.round(yol.len) + ' cm. Başlat\'a bas, robot çizdiğin yönde gider.';
       sec(PISTLER.length, yol);
@@ -2457,6 +2527,78 @@ function simStep(sim, tr, dt, bounds) {
     tahta.addEventListener('pointerup', birak);
     tahta.addEventListener('pointercancel', () => { ham = null; iz.setAttribute('d', benim ? yolD(benim, true) : ''); });
   }
+
+  // ---------------- Pisti kâğıda basma ----------------
+  // Ölçüler sayfada mm, pistte cm. Döner: kullanıcının çizdiği pisti listeye ekleyen işlev
+  const kagitCizimi = (function () {
+    const pist = $('#kagit-pist'), boy = $('#kagit-boy'), cizgi = $('#kagit-cizgi');
+    const sayi = (v) => v.toFixed(2), yolD = (pts) => pts.map((a, i) => (i ? 'L' : 'M') + sayi(a[0]) + ' ' + sayi(a[1])).join('') + 'Z';
+    let benim = null, is = null;
+    PISTLER.forEach((p, i) => pist.add(new Option(p.ad, String(i))));
+
+    // Parça adının yeri: çizgiden en uzak köşe
+    function kose(s, kenar, ust) {
+      const { b, tr } = is, uzak = (q) => Math.min(...tr.pts.map((p) => Math.hypot(p[0] - s.x - q[0], p[1] - s.z - q[1])));
+      return [[kenar, ust], [b.en - kenar, ust], [kenar, b.boy - kenar], [b.en - kenar, b.boy - kenar]].reduce((a, q) => (uzak(q) > uzak(a) ? q : a));
+    }
+
+    function harita(renk) {
+      const { b, d, tr } = is, xs = b.sayfalar.map((s) => s.x), zs = b.sayfalar.map((s) => s.z), x = Math.min(...xs), z = Math.min(...zs);
+      const w = Math.max(...xs) + b.en - x, h = Math.max(...zs) + b.boy - z, bas = tr.pts[0], yon = Math.atan2(tr.tan[0][1], tr.tan[0][0]) * 180 / Math.PI;
+      return { x, z, w, h, ic: b.sayfalar.map((s) => [s, kose(s, 3.2, 4.8)]).map(([s, k]) => `<rect x="${sayi(s.x)}" y="${sayi(s.z)}" width="${b.en}" height="${b.boy}" fill="none" stroke="${renk.kenar}" stroke-width=".4"/><text x="${sayi(s.x + k[0])}" y="${sayi(s.z + k[1])}" text-anchor="middle" font-size="4" font-weight="600" fill="${renk.yazi}">${s.ad}</text>`).join('')
+        + `<path d="${d}" fill="none" stroke="${renk.cizgi}" stroke-width="1.9" stroke-linejoin="round"/><path d="M-2.4 -2.6L3 0L-2.4 2.6Z" fill="${renk.ok}" transform="translate(${sayi(bas[0])} ${sayi(bas[1])}) rotate(${sayi(yon)})"/>` };
+    }
+
+    function hesapla() {
+      const o = +boy.value, k = pist.value === 'benim' ? { ad: 'Kendi çizdiğim', nokta: benim } : PISTLER[+pist.value];
+      const tr = buildTrack(k.nokta.map((a) => [a[0] * o, a[1] * o]), k.kose), b = parcala(tr.pts);
+      is = { ad: k.ad, tr, b, d: yolD(tr.pts) };
+      const h = harita({ kenar: 'var(--line)', yazi: 'var(--muted)', cizgi: 'var(--fg)', ok: 'var(--accent)' });
+      $('#kagit-ozet').textContent = `${b.sayfalar.length + 1} sayfa A4. Pist ${Math.ceil(b.genislik)} × ${Math.ceil(b.yukseklik)} cm, bir tur ${Math.round(tr.len)} cm.`;
+      $('#kagit-harita').innerHTML = `<svg viewBox="${sayi(h.x - 1)} ${sayi(h.z - 1)} ${sayi(h.w + 2)} ${sayi(h.h + 2)}" role="img" aria-label="Parçaların birleşme haritası, ${b.sayfalar.length} parça">${h.ic}</svg>`;
+    }
+
+    // Ad, sensörün siyah sanmayacağı kadar açık gri yazılır
+    function parca(s, i) {
+      const { b, d } = is, k = kose(s, 2, 2.5);
+      const yer = b.yatay ? 'translate(200 13.5) rotate(90) scale(10)' : 'translate(10 13.5) scale(10)';
+      const yol = `<path d="${d}" transform="translate(${sayi(-s.x)} ${sayi(-s.z)})" fill="none" stroke="#000" stroke-width="${KAGIT.bant}" stroke-linejoin="round"/>`;
+      return `<svg viewBox="0 0 210 296.8" xmlns="http://www.w3.org/2000/svg"><clipPath id="kp${i}"><rect width="${b.en}" height="${b.boy}"/></clipPath>
+        <g transform="${yer}"><g clip-path="url(#kp${i})">${yol}${cizgi.value === 'kenar' ? yol.replace('#000', '#fff').replace(`stroke-width="${KAGIT.bant}"`, `stroke-width="${KAGIT.bant - 0.06}"`) : ''}</g>
+        <rect width="${b.en}" height="${b.boy}" fill="none" stroke="#777" stroke-width=".02" stroke-dasharray=".3 .2"/>
+        <text x="${k[0]}" y="${k[1]}" font-size=".9" font-weight="700" text-anchor="middle" fill="#bbb">${s.ad}</text></g>
+        <text x="105" y="8.5" font-size="3.6" text-anchor="middle" fill="#555">Parça ${s.ad} · ${is.ad} · kesik çizgiden kes</text></svg>`;
+    }
+
+    function kapak() {
+      const h = harita({ kenar: '#888', yazi: '#444', cizgi: '#000', ok: '#C62029' }), o = Math.min(180 / h.w, 130 / h.h);
+      const satirlar = ['1. Bu şeridi cetvelle ölç. 10 cm değilse yazdırma ölçeğini %100 yap.', '2. MOD 1 yükle, sensörü şeride tut. Siyah görüyorsa kalan sayfaları bas.', '3. Her parçayı kesik çizgiden kes, haritadaki yerine koy.', '4. Çizgiler birbirini tutunca arkadan bantla ve zemine sabitle.', '5. Robotu kırmızı okun arkasına, ok yönüne bakacak şekilde koy.'];
+      return `<svg viewBox="0 0 210 296.8" xmlns="http://www.w3.org/2000/svg" fill="#000"><text x="15" y="26" font-size="9" font-weight="700">${is.ad} pisti</text>
+        <text x="15" y="34" font-size="4.4">${is.b.sayfalar.length} parça, ${Math.ceil(is.b.genislik)} × ${Math.ceil(is.b.yukseklik)} cm</text>
+        <rect x="15" y="44" width="100" height="19"/><text x="119" y="55" font-size="4.4">Bu şerit 10 cm</text>
+        ${satirlar.map((t, i) => `<text x="15" y="${76 + i * 8}" font-size="4.6">${t}</text>`).join('')}
+        <g transform="translate(15 122) scale(${o.toFixed(4)}) translate(${sayi(-h.x)} ${sayi(-h.z)})">${h.ic}</g></svg>`;
+    }
+
+    [pist, boy].forEach((g) => g.addEventListener('change', hesapla));
+    $('#kagit-yaz').addEventListener('click', () => {
+      $('#kagit-sayfalar').innerHTML = kapak() + is.b.sayfalar.map(parca).join('');
+      // Kenar boşluğu sayfanın içinde; diğer listelerin yazdırma ayarına karışmasın diye yalnız bu sırada
+      const st = document.createElement('style');
+      st.textContent = '@page { size: A4 portrait; margin: 0 }';
+      document.head.appendChild(st);
+      $('#kagit').classList.add('bas');
+      document.documentElement.classList.add('yazdir');
+      window.addEventListener('afterprint', () => { st.remove(); $('#kagit-sayfalar').textContent = ''; }, { once: true });
+      window.print();
+    });
+    hesapla();
+    return (nokta) => {
+      if (!benim) pist.add(new Option('Kendi çizdiğim', 'benim'));
+      benim = nokta;
+      if (pist.value === 'benim') hesapla();
+    };
+  })();
 
   function showFallback() {
     $('#fallback').hidden = false;
