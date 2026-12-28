@@ -50,11 +50,38 @@
   h3 { font-size: 1.02rem; font-weight: 720; font-stretch: 105%; }
   p { margin: 0; }
   code, .mono { font-family: var(--font-mono); font-size: .88em; }
-  .eyebrow { font: 600 .74rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
   .muted { color: var(--muted); }
 
   .intro { display: grid; gap: 14px; max-width: 760px; }
   .lede { font-size: 1.08rem; max-width: 62ch; }
+
+  /* ---------- bölüm menüsü ---------- */
+  .bolumler { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .bolumler a {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 9px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-size: .92rem; font-weight: 600;
+  }
+  .bolumler a:hover { border-color: var(--muted); }
+  .bolumler a[aria-current] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+  .bolumler a:focus-visible, #bolum-ac:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .stage, .sec { scroll-margin-top: 16px; }
+  #bolum-ac {
+    position: fixed; z-index: 20; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    min-height: 48px; padding: 0 18px; box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+    transition: opacity .18s ease-out, transform .18s ease-out, visibility .18s;
+  }
+  #bolum-ac:not(.gorun) { opacity: 0; transform: translateY(8px); visibility: hidden; }
+  #bolum-pencere {
+    position: fixed; inset: auto max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) auto; margin: 0;
+    width: min(420px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 18px;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px;
+  }
+  #bolum-pencere::backdrop { background: rgba(10, 14, 14, .45); }
+  .bolum-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  #bolum-pencere .bolumler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+  #bolum-pencere .bolumler a { min-height: 46px; line-height: 1.2; }
+  @media print { #bolum-ac, #bolum-pencere, .bolumler { display: none !important; } }
+  @media (prefers-reduced-motion: reduce) { #bolum-ac { transition: none; } }
 
   /* ---------- stage ---------- */
   .stage {
@@ -431,7 +458,15 @@
     .explain, .drawing { grid-template-columns: minmax(0, 1fr); }
     .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  .kaydir { display: none; }
   @media (max-width: 560px) {
+    /* Telefonda dokuz ölçü kartı yan yana: alt alta sayfanın üçte birini kaplıyordu */
+    .kaydir { display: block; }
+    .pgrid {
+      grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 86%; overflow-x: auto; overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; padding-bottom: 8px;
+    }
+    .pcard { scroll-snap-align: start; }
     .view { height: 440px; }
     .cams { top: 58px; right: auto; left: 12px; }
     .steps { grid-template-columns: minmax(0, 1fr); }
@@ -445,14 +480,26 @@
 
 <div class="page" lang="tr">
   <header class="intro">
-    <p class="eyebrow">Okul projesi · <span lang="en">Arduino UNO + L298N</span> + 4'lü kızılötesi sensör</p>
     <h1>Çizgi İzleyen Robot</h1>
-    <p class="lede">Kitteki parçalarla kuracağınız robotun 3D modeli. Döndürüp inceleyebilir, parçalarını ayırabilir ya da pistte <code>cizgi_izleyen.ino</code> kodundaki kurallarla sürebilirsin.</p>
+    <p class="lede">Okul projesi: Arduino UNO, L298N ve 4'lü kızılötesi sensörle kuracağınız robotun 3D modeli. Döndürüp inceleyebilir, parçalarını ayırabilir ya da pistte <code>cizgi_izleyen.ino</code> kodundaki kurallarla sürebilirsin.</p>
     <p><a class="v2link" href="v2.html">Robotumuz afişteki gibi: Versiyon 2 sayfası →</a></p>
     <p class="muted">Kod ve varsayılan ayarlar Versiyon 2'ye göre (TABAN_HIZ 130, KP 30). 3D model Versiyon 1 yerleşimini gösteriyor.</p>
+    <nav class="bolumler" id="bolumler" aria-label="Sayfadaki bölümler">
+      <a href="#model">3D model ve pist</a>
+      <a href="#nasil">Nasıl çalışır?</a>
+      <a href="#olcu">Ölçüler</a>
+      <a href="#parca">Parça listesi</a>
+      <a href="#kablo">Kablolama</a>
+      <a href="#kod">Kod</a>
+      <a href="#adim">Adım adım</a>
+      <a href="#kagit">Pisti kâğıda bas</a>
+      <a href="#defter">Ayar defteri</a>
+      <a href="#sorun">Sorun çözme</a>
+      <a href="#yaris">Yarış günü listesi</a>
+    </nav>
   </header>
 
-  <section class="stage" aria-label="3D robot modeli">
+  <section class="stage" id="model" aria-label="3D robot modeli">
     <div class="view" id="view">
       <div class="tabs" role="tablist" aria-label="Görünüm">
         <button role="tab" id="tab-parts" aria-selected="true" aria-controls="panel-parts">Parçalar</button>
@@ -524,9 +571,8 @@
     </aside>
   </section>
 
-  <section class="sec" aria-labelledby="nasil-h">
+  <section class="sec" id="nasil" aria-labelledby="nasil-h">
     <div class="sec-head">
-      <p class="eyebrow">Kod ne yapıyor</p>
       <h2 id="nasil-h">Robot çizgiyi nasıl görür?</h2>
     </div>
     <div class="explain">
@@ -588,11 +634,10 @@
     </div>
   </section>
 
-  <section class="sec" aria-labelledby="olcu-h">
+  <section class="sec" id="olcu" aria-labelledby="olcu-h">
     <div class="sec-head">
-      <p class="eyebrow">Teknik çizim · ölçüler cm · model değerleri</p>
       <h2 id="olcu-h">Ölçüler</h2>
-      <p class="muted">Robotu üç yönden gör, sonra aşağıda her parçanın kendi ölçülerine bak. Kesikli çizgiler, üstteki parçaların altında kalan yerleri gösterir.</p>
+      <p class="muted">Bütün değerler santimetre ve modelden alındı. Robotu üç yönden gör, sonra aşağıda her parçanın kendi ölçülerine bak. Kesikli çizgiler, üstteki parçaların altında kalan yerleri gösterir.</p>
     </div>
     <div class="drawing">
       <div class="dwg">
@@ -602,7 +647,7 @@
           <button class="btn" type="button" data-view="front" aria-pressed="false">Önden</button>
         </div>
         <div class="scroll dw">
-          <svg id="v-side" viewBox="0 0 716 300" role="img" aria-label="Robotun yandan teknik çizimi">
+          <svg id="v-side" viewBox="0 0 716 316" role="img" aria-label="Robotun yandan teknik çizimi">
             <!-- cetvel -->
             <path class="ln" d="M30 230 V43 M30 230 H38 M30 213 H35 M30 196 H38 M30 179 H35 M30 162 H38 M30 145 H35 M30 128 H38 M30 111 H35 M30 94 H38 M30 77 H35 M30 60 H38 M30 43 H35"/>
             <g class="tn" text-anchor="end">
@@ -672,7 +717,7 @@
               <text class="tm" x="24" y="250">arka</text>
               <text class="tm" x="416" y="250" text-anchor="end">ön →</text>
             </g>
-            <text class="tm" x="44" y="290">Kırmızı kesikli çizgiler: alt plaka ≈ 4,4 · üst plaka ≈ 8,3 · en üst ≈ 10,3 cm</text>
+            <text class="tm" x="44" y="311">Kırmızı kesikli çizgiler: alt plaka ≈ 4,4 · üst plaka ≈ 8,3 · en üst ≈ 10,3 cm</text>
           </svg>
 
           <svg id="v-top" viewBox="0 0 680 360" role="img" aria-label="Robotun üstten teknik çizimi" hidden>
@@ -814,12 +859,12 @@
       <p class="muted">Her kartta parçanın iki yönden çizimi, ölçüleri ve nereye dikkat edeceğin var. Çizimler karta sığacak ölçekte; sağ üstteki çubuk 1 cm'yi gösterir.</p>
       <p class="tags-legend"><span class="tag std">Standart ölçü</span> Her yerde aynı boyda satılan parça. <span class="tag est">Tahmini · cetvelle ölç</span> Kitten kite değişir, değer bizim modelimizden.</p>
     </div>
+    <p class="muted kaydir">9 kart var, yana kaydır.</p>
     <div class="pgrid" id="pgrid"></div>
   </section>
 
   <section class="sec" id="parca" aria-labelledby="parca-h">
     <div class="sec-head">
-      <p class="eyebrow">Ne lazım?</p>
       <h2 id="parca-h">Parça listesi</h2>
       <p class="muted">Elinde olanı işaretle, kalanlar alışveriş listen olur. Fiyatlar sık değiştiği için biz yazmadık. Gördüğün fiyatı yaz (2 motor lazımsa ikisinin tutarını), sayfa toplasın. Hepsi bu cihazda kalır.</p>
     </div>
@@ -831,9 +876,8 @@
     </div>
   </section>
 
-  <section class="sec" aria-labelledby="kablo-h">
+  <section class="sec" id="kablo" aria-labelledby="kablo-h">
     <div class="sec-head">
-      <p class="eyebrow">Pin pin bağlantı</p>
       <h2 id="kablo-h">Kablolama</h2>
     </div>
     <div class="scroll wide">
@@ -941,7 +985,6 @@
 
   <section class="sec" id="kod" aria-labelledby="kod-h">
     <div class="sec-head">
-      <p class="eyebrow">Arduino kodu · ayar menüsü</p>
       <h2 id="kod-h">Kod</h2>
       <p class="muted">Soldaki menüden ayarları değiştir; sağdaki kod anında güncellenir ve değişen satırlar işaretlenir. Hız ayarları yukarıdaki pist simülasyonuyla bağlı. Seçimlerin bu tarayıcıda saklanır.</p>
     </div>
@@ -1266,9 +1309,8 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
 </script>
   </section>
 
-  <section class="sec" aria-labelledby="adim-h">
+  <section class="sec" id="adim" aria-labelledby="adim-h">
     <div class="sec-head">
-      <p class="eyebrow">Kurulum sırası</p>
       <h2 id="adim-h">Adım adım</h2>
     </div>
     <ol class="steps">
@@ -1286,7 +1328,6 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
 
   <section class="sec" id="kagit" aria-labelledby="kagit-h">
     <div class="sec-head">
-      <p class="eyebrow">Pistte deneme</p>
       <h2 id="kagit-h">Pisti kâğıda bas</h2>
       <p class="muted">Pisti gerçek boyunda A4 parçalara böler. Bas, kesik çizgiden kes, arkadan bantla, robotu üstünde dene.</p>
     </div>
@@ -1310,7 +1351,6 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
 
   <section class="sec" id="defter" aria-labelledby="defter-h">
     <div class="sec-head">
-      <p class="eyebrow">Pistte deneme</p>
       <h2 id="defter-h">Ayar defteri</h2>
       <p class="muted">Her turun süresini ayarlarıyla birlikte kaydet, hangi ayarın daha hızlı olduğunu gör. Kayıtlar bu cihazda kalır.</p>
     </div>
@@ -1336,7 +1376,6 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
 
   <section class="sec" id="sorun" aria-labelledby="sorun-h">
     <div class="sec-head">
-      <p class="eyebrow">Çalışmıyorsa</p>
       <h2 id="sorun-h">Sorun çözme</h2>
       <p class="muted">Gördüğün sorunu aç, maddeleri sırayla dene. Her seferinde tek şeyi değiştir.</p>
     </div>
@@ -1366,7 +1405,6 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
 
   <section class="sec" id="yaris" aria-labelledby="yaris-h">
     <div class="sec-head">
-      <p class="eyebrow">Yarış günü</p>
       <h2 id="yaris-h">Yarıştan önce kontrol listesi</h2>
       <p class="muted">Yaptığını işaretle. İşaretler bu cihazda kalır, telefondan da kullanabilirsin.</p>
     </div>
@@ -1399,6 +1437,11 @@ void motorAdim(const __FlashStringHelper *yazi, int sol, int sag) {
       <button class="btn" id="liste-yaz">Yazdır</button>
     </div>
   </section>
+
+  <button class="btn" type="button" id="bolum-ac" aria-haspopup="dialog">Bölümler</button>
+  <dialog id="bolum-pencere" aria-labelledby="bolum-h">
+    <div class="bolum-ust"><h3 id="bolum-h">Nereye gidelim?</h3><button class="btn" type="button" id="bolum-kapat">Kapat</button></div>
+  </dialog>
 
   <p class="foot">Model temsilidir. Kitteki parçaların gerçek ölçüleri biraz farklı olabilir, yerleşim önerilen düzendir. Simülasyon <code>cizgi_izleyen.ino</code> ile aynı kuralları ve aynı ayar adlarını kullanır.</p>
 </div>
@@ -2002,6 +2045,26 @@ function simStep(sim, tr, dt, bounds) {
     out += '<path class="ln" d="M' + f1(sx - s) + ' 10 H' + sx + ' M' + f1(sx - s) + ' 6 V14 M' + sx + ' 6 V14"/><text class="tm" x="' + f1(sx - s - 6) + '" y="14" text-anchor="end">1 cm</text>';
     return '<svg viewBox="0 0 ' + W + ' ' + Math.ceil(maxY) + '" role="img" aria-label="' + c.name + ' ölçü çizimi">' + out + '</svg>';
   }
+
+  // ---------------- Bölüm menüsü: üstteki liste ekrandan çıkınca köşede düğme olarak kalır ----------------
+  (function () {
+    const ust = $('#bolumler'), ac = $('#bolum-ac'), pencere = $('#bolum-pencere');
+    const liste = ust.cloneNode(true);
+    liste.removeAttribute('id');
+    pencere.appendChild(liste);
+    const linkler = [...liste.querySelectorAll('a')];
+    new IntersectionObserver((e) => ac.classList.toggle('gorun', !e[e.length - 1].isIntersecting && e[e.length - 1].boundingClientRect.top < 0)).observe(ust);
+    ac.addEventListener('click', () => {
+      // Ekranın üst üçte birine en son giren bölüm "buradasın" diye işaretlenir.
+      let simdi = null;
+      linkler.forEach((a) => { if (document.querySelector(a.hash).getBoundingClientRect().top < innerHeight / 3) simdi = a; });
+      linkler.forEach((a) => (a === simdi ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')));
+      pencere.showModal();
+      (simdi || linkler[0]).focus();
+    });
+    $('#bolum-kapat').addEventListener('click', () => pencere.close());
+    pencere.addEventListener('click', (ev) => { if (ev.target === pencere || ev.target.closest('a')) pencere.close(); });
+  })();
 
   const pgrid = $('#pgrid');
   PCARDS.forEach((c) => {
